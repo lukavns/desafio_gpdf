@@ -32,7 +32,7 @@ class OrderApiTests extends ApiTestSupport {
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
     private String order(String items) {
-        return "{\"items\": " + items + ", \"address\": " + manualAddress() + "}";
+        return "{\"items\": " + items + ", \"address\": " + manualAddress() + ", \"paymentMethod\": \"PIX\"}";
     }
 
     private MvcResult createOrder(String body) throws Exception {
@@ -90,6 +90,12 @@ class OrderApiTests extends ApiTestSupport {
         mockMvc.perform(post("/api/orders").with(MARIA).contentType(MediaType.APPLICATION_JSON).content(order("[]")))
                 .andExpect(status().isBadRequest());
 
+        mockMvc.perform(post("/api/orders").with(MARIA).contentType(MediaType.APPLICATION_JSON)
+                        .content(order("[{\"productId\": %d, \"quantity\": 1}]".formatted(product.getId()))
+                                .replace(", \"paymentMethod\": \"PIX\"", "")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.paymentMethod").exists());
+
         assertThat(stockOf(product)).isEqualTo(10);
     }
 
@@ -130,7 +136,7 @@ class OrderApiTests extends ApiTestSupport {
     void completesAddressFromCepAndFallsBackWhenServiceIsDown() throws Exception {
         Product product = createProduct("Produto E", "3.00", 10);
         String onlyCep = """
-            {"items": [{"productId": %d, "quantity": 1}], "address": {"cep": "01001-000", "number": "100", "complement": "Apto 12"}}
+            {"items": [{"productId": %d, "quantity": 1}], "address": {"cep": "01001-000", "number": "100", "complement": "Apto 12"}, "paymentMethod": "CREDIT_CARD"}
             """.formatted(product.getId());
 
         when(viaCepClient.find("01001000")).thenReturn(
@@ -139,6 +145,7 @@ class OrderApiTests extends ApiTestSupport {
         mockMvc.perform(post("/api/orders").with(MARIA).contentType(MediaType.APPLICATION_JSON).content(onlyCep))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.address.street").value("Praça da Sé"))
+                .andExpect(jsonPath("$.paymentMethod").value("CREDIT_CARD"))
                 .andExpect(jsonPath("$.address.complement").value("Apto 12"));
 
         when(viaCepClient.find(anyString())).thenThrow(new ResourceAccessException("timeout"));

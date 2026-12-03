@@ -134,13 +134,15 @@ curl -u admin:admin123 -X POST http://localhost:8080/api/products -H 'Content-Ty
 # pedido só com CEP + número: o backend completa o endereço
 curl -u maria:cliente123 -X POST http://localhost:8080/api/orders -H 'Content-Type: application/json' -d '{
   "items": [{ "productId": 1, "quantity": 2 }, { "productId": 3, "quantity": 1 }],
-  "address": { "cep": "01001000", "number": "100", "complement": "Apto 12" }
+  "address": { "cep": "01001000", "number": "100", "complement": "Apto 12" },
+  "paymentMethod": "PIX"
 }'
 
 # pedido com endereço manual (CEP inexistente ou ViaCEP fora do ar)
 curl -u maria:cliente123 -X POST http://localhost:8080/api/orders -H 'Content-Type: application/json' -d '{
   "items": [{ "productId": 1, "quantity": 1 }],
-  "address": { "cep": "99999999", "street": "Rua Fictícia", "number": "42", "neighborhood": "Centro", "city": "Maceió", "state": "AL" }
+  "address": { "cep": "99999999", "street": "Rua Fictícia", "number": "42", "neighborhood": "Centro", "city": "Maceió", "state": "AL" },
+  "paymentMethod": "CASH"
 }'
 
 # consulta de CEP
@@ -169,6 +171,8 @@ O teste `OrderApiTests.concurrentOrdersDoNotOversell` dispara 20 pedidos simult�
 **CEP.** O ViaCEP é chamado só pelo backend (`ViaCepClient`), com timeouts curtos. O `CepService` traduz os resultados: CEP mal formatado `400`, não encontrado `404`, provedor fora do ar ou lento `503`. O frontend mostra o aviso e libera o preenchimento manual. Na criação do pedido, se o endereço vier completo o backend não consulta o CEP; se vier só CEP e número (como no exemplo do enunciado), ele tenta completar e, se não conseguir, responde `400` pedindo o endereço manual. Para simular a indisponibilidade basta subir com `CEP_API_URL=http://localhost:1`.
 
 **Endereço persistido.** O endereço de entrega fica gravado no próprio pedido (colunas em `orders`). Como era pouco código a mais, achei melhor do que descartar a informação.
+
+**Forma de pagamento.** O pedido guarda a forma escolhida (`PIX`, `CREDIT_CARD`, `DEBIT_CARD` ou `CASH`), mas não há cobrança de verdade, é só a informação salva junto do pedido.
 
 **Produtos desativados** somem do catálogo e não podem ser pedidos, mas continuam no banco por causa dos pedidos antigos.
 

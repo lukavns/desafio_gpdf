@@ -22,6 +22,7 @@ import com.gpdf.catalog.entity.Order;
 import com.gpdf.catalog.entity.OrderItem;
 import com.gpdf.catalog.entity.Product;
 import com.gpdf.catalog.entity.User;
+import com.gpdf.catalog.enums.PaymentMethod;
 import com.gpdf.catalog.exception.BadRequestException;
 import com.gpdf.catalog.exception.ConflictException;
 import com.gpdf.catalog.exception.ResourceNotFoundException;
@@ -101,7 +102,7 @@ public class OrderService {
             throw new ConflictException("Estoque insuficiente: " + String.join("; ", withoutStock));
         }
 
-        Order order = buildOrder(user, address);
+        Order order = buildOrder(user, address, dto.paymentMethod());
         BigDecimal total = BigDecimal.ZERO;
 
         for (Map.Entry<Long, Integer> entry : quantities.entrySet()) {
@@ -154,13 +155,14 @@ public class OrderService {
         );
     }
 
-    private Order buildOrder(User user, AddressDto address) {
+    private Order buildOrder(User user, AddressDto address, PaymentMethod paymentMethod) {
         if (!isComplete(address)) {
             throw new BadRequestException("Endereço incompleto, informe rua, bairro, cidade e UF");
         }
 
         return Order.builder()
                 .user(user)
+                .paymentMethod(paymentMethod)
                 .cep(CepService.normalize(address.cep()))
                 .street(address.street().trim())
                 .number(address.number().trim())

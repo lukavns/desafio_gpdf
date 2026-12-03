@@ -7,6 +7,7 @@ import com.gpdf.catalog.entity.OrderItem;
 public record OrderItemResponseDto(
     Long productId,
     String productName,
+    String productImageUrl,
     Integer quantity,
     BigDecimal unitPrice,
     BigDecimal subtotal
@@ -15,6 +16,7 @@ public record OrderItemResponseDto(
         return new OrderItemResponseDto(
                 item.getProduct().getId(),
                 item.getProduct().getName(),
+                item.getProduct().getImageUrl(),
                 item.getQuantity(),
                 item.getUnitPrice(),
                 item.getSubtotal()

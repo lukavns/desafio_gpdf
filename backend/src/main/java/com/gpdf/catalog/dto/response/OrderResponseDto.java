@@ -6,6 +6,7 @@ import java.time.ZoneId;
 import java.util.List;
 
 import com.gpdf.catalog.entity.Order;
+import com.gpdf.catalog.enums.PaymentMethod;
 
 import lombok.Builder;
 
@@ -15,6 +16,7 @@ public record OrderResponseDto(
     String customer,
     List<OrderItemResponseDto> items,
     BigDecimal total,
+    PaymentMethod paymentMethod,
     Address address,
     OffsetDateTime createdAt
 ) {
@@ -34,6 +36,7 @@ public record OrderResponseDto(
                 .customer(order.getUser().getName())
                 .items(order.getItems().stream().map(OrderItemResponseDto::from).toList())
                 .total(order.getTotal())
+                .paymentMethod(order.getPaymentMethod())
                 .address(new Address(
                         order.getCep(),
                         order.getStreet(),

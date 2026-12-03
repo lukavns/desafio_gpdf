@@ -2,6 +2,8 @@ package com.gpdf.catalog.dto;
 
 import java.util.List;
 
+import com.gpdf.catalog.enums.PaymentMethod;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -14,5 +16,8 @@ public record CreateOrderDto(
 
     @NotNull(message = "Informe o endereço de entrega")
     @Valid
-    AddressDto address
+    AddressDto address,
+
+    @NotNull(message = "Escolha a forma de pagamento")
+    PaymentMethod paymentMethod
 ) {}
