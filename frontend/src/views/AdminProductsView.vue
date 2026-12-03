@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { api } from '../api'
 import { ApiError } from '../api/http'
 import type { Product } from '../api/types'
+import Skeleton from '../components/Skeleton.vue'
 import StatusView from '../components/StatusView.vue'
 import { formatPrice } from '../utils/format'
 
@@ -99,16 +100,16 @@ onMounted(load)
       <div>
         <p class="eyebrow">Administração</p>
         <h1 class="title">Produtos</h1>
-        <p class="subtitle">{{ activeCount }} ativos de {{ products.length }} cadastrados</p>
+        <Skeleton v-if="loading" width="170px" height="14px" class="skeleton-gap" />
+        <p v-else class="subtitle">{{ activeCount }} ativos de {{ products.length }} cadastrados</p>
       </div>
       <button class="button" @click="openForm(null)">Novo produto</button>
     </div>
 
     <p v-if="feedback" class="notice success feedback">{{ feedback }}</p>
 
-    <StatusView v-if="loading" state="loading" message="Carregando produtos..." />
-    <StatusView v-else-if="error" state="error" title="Ops" :message="error" @retry="load" />
-    <StatusView v-else-if="products.length === 0" state="empty" title="Nenhum produto" message="Cadastre o primeiro produto do catálogo." />
+    <StatusView v-if="error" state="error" title="Ops" :message="error" @retry="load" />
+    <StatusView v-else-if="!loading && products.length === 0" state="empty" title="Nenhum produto" message="Cadastre o primeiro produto do catálogo." />
 
     <div v-else class="card table-wrap">
       <table>
@@ -122,25 +123,44 @@ onMounted(load)
           </tr>
         </thead>
         <tbody>
-          <tr v-for="product in products" :key="product.id" :class="{ inactive: !product.active }">
-            <td>
-              <strong>{{ product.name }}</strong>
-              <span class="description">{{ product.description }}</span>
-            </td>
-            <td>{{ formatPrice(product.price) }}</td>
-            <td>{{ product.stock }}</td>
-            <td>
-              <span class="pill" :class="product.active ? 'success' : 'muted'">
-                {{ product.active ? 'Ativo' : 'Inativo' }}
-              </span>
-            </td>
-            <td>
-              <div class="row-actions">
-                <button class="button ghost small" @click="openForm(product)">Editar</button>
-                <button v-if="product.active" class="button danger small" @click="deactivate(product)">Desativar</button>
-              </div>
-            </td>
-          </tr>
+          <template v-if="loading">
+            <tr v-for="index in 6" :key="index">
+              <td>
+                <Skeleton width="180px" height="16px" />
+                <Skeleton width="260px" height="12px" class="skeleton-gap" />
+              </td>
+              <td><Skeleton width="70px" /></td>
+              <td><Skeleton width="30px" /></td>
+              <td><Skeleton width="60px" height="28px" radius="9999px" /></td>
+              <td>
+                <div class="row-actions">
+                  <Skeleton width="64px" height="34px" radius="9999px" />
+                  <Skeleton width="86px" height="34px" radius="9999px" />
+                </div>
+              </td>
+            </tr>
+          </template>
+          <template v-else>
+            <tr v-for="product in products" :key="product.id" :class="{ inactive: !product.active }">
+              <td>
+                <strong>{{ product.name }}</strong>
+                <span class="description">{{ product.description }}</span>
+              </td>
+              <td>{{ formatPrice(product.price) }}</td>
+              <td>{{ product.stock }}</td>
+              <td>
+                <span class="pill" :class="product.active ? 'success' : 'muted'">
+                  {{ product.active ? 'Ativo' : 'Inativo' }}
+                </span>
+              </td>
+              <td>
+                <div class="row-actions">
+                  <button class="button ghost small" @click="openForm(product)">Editar</button>
+                  <button v-if="product.active" class="button danger small" @click="deactivate(product)">Desativar</button>
+                </div>
+              </td>
+            </tr>
+          </template>
         </tbody>
       </table>
     </div>
@@ -237,6 +257,10 @@ tr.inactive td {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.skeleton-gap {
+  margin-top: 8px;
 }
 
 .row-actions {

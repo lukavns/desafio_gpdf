@@ -245,3 +245,30 @@ textarea.input {
     align-items: flex-start;
   }
 }
+
+select.input {
+  appearance: none;
+  padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23AA988B' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+  cursor: pointer;
+}
+
+select.input:invalid,
+select.input option[value=''] {
+  color: #6f6058;
+}
+
+select.input option {
+  color: var(--primary);
+  background: var(--card-elevated);
+}
+
+.input::placeholder {
+  color: #6f6058;
+}
+
+.input.valid {
+  border-color: var(--green);
+}

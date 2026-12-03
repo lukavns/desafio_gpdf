@@ -3,9 +3,11 @@ import { computed, reactive, ref } from 'vue'
 import { api } from '../api'
 import { ApiError } from '../api/http'
 import type { Address, Order } from '../api/types'
+import Skeleton from '../components/Skeleton.vue'
 import StatusView from '../components/StatusView.vue'
 import { useCart } from '../stores/cart'
 import { formatCep, formatPrice } from '../utils/format'
+import { brazilianStates } from '../utils/states'
 
 const cart = useCart()
 
@@ -21,6 +23,7 @@ const address = reactive<Address>({
 
 const cepStatus = ref<'idle' | 'loading' | 'found' | 'failed'>('idle')
 const cepMessage = ref('')
+const lookedUpCep = ref('')
 const submitting = ref(false)
 const error = ref('')
 const fieldErrors = ref<Record<string, string>>({})
@@ -31,6 +34,19 @@ const canSubmit = computed(() => cart.lines.length > 0 && !submitting.value)
 
 function onCepInput(event: Event) {
   address.cep = formatCep((event.target as HTMLInputElement).value)
+
+  if (cepDigits.value === lookedUpCep.value) return
+
+  if (lookedUpCep.value) {
+    address.street = ''
+    address.neighborhood = ''
+    address.city = ''
+    address.state = ''
+    lookedUpCep.value = ''
+  }
+
+  cepStatus.value = 'idle'
+  cepMessage.value = ''
   if (cepDigits.value.length === 8) searchCep()
 }
 
@@ -41,16 +57,21 @@ async function searchCep() {
     return
   }
 
+  const cep = cepDigits.value
   cepStatus.value = 'loading'
   cepMessage.value = ''
   try {
-    const result = await api.cep(cepDigits.value)
+    const result = await api.cep(cep)
+    if (cep !== cepDigits.value) return
     address.street = result.street ?? ''
     address.neighborhood = result.neighborhood ?? ''
     address.city = result.city ?? ''
     address.state = result.state ?? ''
+    lookedUpCep.value = cep
     cepStatus.value = 'found'
   } catch (err) {
+    if (cep !== cepDigits.value) return
+    lookedUpCep.value = ''
     cepStatus.value = 'failed'
     cepMessage.value = err instanceof ApiError ? err.message : 'Não foi possível consultar o CEP. Preencha o endereço manualmente.'
   }
@@ -157,59 +178,82 @@ async function submit() {
               <div class="field cep">
                 <label for="cep">CEP</label>
                 <div class="cep-row">
-                  <input
-                    id="cep"
-                    :value="address.cep"
-                    class="input"
-                    :class="{ invalid: fieldError('cep') }"
-                    inputmode="numeric"
-                    placeholder="00000-000"
-                    required
-                    @input="onCepInput"
-                  />
+                  <div class="cep-input">
+                    <input
+                      id="cep"
+                      :value="address.cep"
+                      class="input"
+                      :class="{ valid: cepStatus === 'found', invalid: cepStatus === 'failed' || fieldError('cep') }"
+                      inputmode="numeric"
+                      placeholder="00000-000"
+                      required
+                      @input="onCepInput"
+                    />
+                    <span v-if="cepStatus === 'loading'" class="cep-icon spinner" />
+                    <span v-else-if="cepStatus === 'found'" class="cep-icon found">✓</span>
+                    <span v-else-if="cepStatus === 'failed'" class="cep-icon failed">!</span>
+                  </div>
                   <button type="button" class="button ghost" :disabled="cepStatus === 'loading'" @click="searchCep">
-                    {{ cepStatus === 'loading' ? 'Buscando...' : 'Buscar' }}
+                    Buscar
                   </button>
                 </div>
-                <span v-if="fieldError('cep')" class="field-error">{{ fieldError('cep') }}</span>
+                <span v-if="cepStatus === 'failed'" class="cep-hint failed">{{ cepMessage }}</span>
+                <span v-else-if="fieldError('cep')" class="field-error">{{ fieldError('cep') }}</span>
               </div>
-
-              <p v-if="cepStatus === 'failed'" class="notice warning full">
-                {{ cepMessage }}
-              </p>
-              <p v-if="cepStatus === 'found'" class="notice success full">Endereço encontrado, confira os dados.</p>
 
               <div class="field full">
                 <label for="street">Rua</label>
-                <input id="street" v-model="address.street" class="input" :class="{ invalid: fieldError('street') }" />
+                <Skeleton v-if="cepStatus === 'loading'" height="46px" radius="14px" />
+                <input
+                  v-else
+                  id="street"
+                  v-model="address.street"
+                  class="input"
+                  :class="{ invalid: fieldError('street') }"
+                  placeholder="Ex: Rua do Comércio"
+                />
               </div>
               <div class="field">
                 <label for="number">Número</label>
-                <input id="number" v-model="address.number" class="input" :class="{ invalid: fieldError('number') }" />
+                <input
+                  id="number"
+                  v-model="address.number"
+                  class="input"
+                  :class="{ invalid: fieldError('number') }"
+                  placeholder="Ex: 120"
+                />
                 <span v-if="fieldError('number')" class="field-error">{{ fieldError('number') }}</span>
               </div>
               <div class="field">
                 <label for="complement">Complemento</label>
-                <input id="complement" v-model="address.complement" class="input" placeholder="Opcional" />
+                <input id="complement" v-model="address.complement" class="input" placeholder="Ex: Apto 12 (opcional)" />
               </div>
               <div class="field">
                 <label for="neighborhood">Bairro</label>
-                <input id="neighborhood" v-model="address.neighborhood" class="input" />
+                <Skeleton v-if="cepStatus === 'loading'" height="46px" radius="14px" />
+                <input v-else id="neighborhood" v-model="address.neighborhood" class="input" placeholder="Ex: Centro" />
               </div>
               <div class="field">
                 <label for="city">Cidade</label>
-                <input id="city" v-model="address.city" class="input" />
+                <Skeleton v-if="cepStatus === 'loading'" height="46px" radius="14px" />
+                <input v-else id="city" v-model="address.city" class="input" placeholder="Ex: Maceió" />
               </div>
               <div class="field">
                 <label for="state">UF</label>
-                <input
+                <Skeleton v-if="cepStatus === 'loading'" height="46px" radius="14px" />
+                <select
+                  v-else
                   id="state"
                   v-model="address.state"
                   class="input"
                   :class="{ invalid: fieldError('state') }"
-                  maxlength="2"
-                  @input="address.state = address.state.toUpperCase()"
-                />
+                  required
+                >
+                  <option value="" disabled>Selecione o estado</option>
+                  <option v-for="state in brazilianStates" :key="state.uf" :value="state.uf">
+                    {{ state.uf }} · {{ state.name }}
+                  </option>
+                </select>
                 <span v-if="fieldError('state')" class="field-error">{{ fieldError('state') }}</span>
               </div>
             </div>
@@ -335,9 +379,63 @@ async function submit() {
   gap: 8px;
 }
 
-.cep-row .input {
+.cep-input {
+  position: relative;
   flex: 1;
   max-width: 220px;
+}
+
+.cep-input .input {
+  width: 100%;
+  padding-right: 42px;
+}
+
+.cep-icon {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  width: 20px;
+  height: 20px;
+  margin-top: -10px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cep-icon.found {
+  background: rgba(103, 198, 106, 0.16);
+  color: var(--green);
+}
+
+.cep-icon.failed {
+  background: rgba(233, 161, 74, 0.16);
+  color: var(--amber);
+}
+
+.cep-icon.spinner {
+  border: 2px solid var(--surface-muted);
+  border-top-color: var(--brand);
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cep-hint {
+  font-size: 12px;
+}
+
+.cep-hint.failed {
+  color: var(--amber);
+}
+
+.cep-input .input.invalid {
+  border-color: var(--amber);
 }
 
 .summary {

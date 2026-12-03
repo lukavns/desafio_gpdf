@@ -4,6 +4,7 @@ import { api } from '../api'
 import { ApiError } from '../api/http'
 import type { Product } from '../api/types'
 import ProductCard from '../components/ProductCard.vue'
+import Skeleton from '../components/Skeleton.vue'
 import StatusView from '../components/StatusView.vue'
 import { useAuth } from '../stores/auth'
 import { useCart } from '../stores/cart'
@@ -52,7 +53,20 @@ onMounted(load)
       <input v-model="search" class="input search" placeholder="Buscar produto" />
     </div>
 
-    <StatusView v-if="loading" state="loading" message="Carregando produtos..." />
+    <div v-if="loading" class="grid">
+      <div v-for="index in 6" :key="index" class="card skeleton-card">
+        <Skeleton width="60%" height="20px" />
+        <Skeleton height="12px" />
+        <Skeleton width="75%" height="12px" />
+        <div class="skeleton-bottom">
+          <div class="skeleton-price">
+            <Skeleton width="110px" height="26px" />
+            <Skeleton width="80px" height="12px" />
+          </div>
+          <Skeleton width="96px" height="34px" radius="9999px" />
+        </div>
+      </div>
+    </div>
     <StatusView v-else-if="error" state="error" title="Ops" :message="error" @retry="load" />
     <StatusView
       v-else-if="filtered.length === 0"
@@ -87,6 +101,26 @@ onMounted(load)
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 16px;
+}
+
+.skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 170px;
+}
+
+.skeleton-bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-top: auto;
+}
+
+.skeleton-price {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .floating {

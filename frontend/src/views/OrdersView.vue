@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { api } from '../api'
 import { ApiError } from '../api/http'
 import type { Order } from '../api/types'
+import Skeleton from '../components/Skeleton.vue'
 import StatusView from '../components/StatusView.vue'
 import { useAuth } from '../stores/auth'
 import { formatDate, formatPrice } from '../utils/format'
@@ -40,7 +41,22 @@ onMounted(load)
       <span v-if="orders.length" class="pill">{{ orders.length }} pedidos · {{ formatPrice(total) }}</span>
     </div>
 
-    <StatusView v-if="loading" state="loading" message="Carregando pedidos..." />
+    <div v-if="loading" class="list">
+      <div v-for="index in 3" :key="index" class="card order">
+        <div class="order-header">
+          <div class="skeleton-stack">
+            <Skeleton width="120px" height="20px" />
+            <Skeleton width="160px" height="12px" />
+          </div>
+          <Skeleton width="100px" height="26px" />
+        </div>
+        <div class="skeleton-stack items">
+          <Skeleton width="55%" />
+          <Skeleton width="40%" />
+        </div>
+        <Skeleton width="65%" height="12px" />
+      </div>
+    </div>
     <StatusView v-else-if="error" state="error" title="Ops" :message="error" @retry="load" />
     <StatusView
       v-else-if="orders.length === 0"
@@ -116,6 +132,12 @@ onMounted(load)
 .total {
   font-size: 22px;
   color: var(--brand-soft);
+}
+
+.skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .items {
