@@ -143,9 +143,37 @@ Não envie preço ou total como fonte de verdade. Se esses campos forem recebido
 - Testar CEP válido, inexistente e indisponibilidade da integração; o pedido deve continuar possível com endereço manual.
 - Verificar que requisições concorrentes não vendem além do estoque. Explique a estratégia adotada.
 
+## Como entregar (fork + Pull Request)
+
+Você **não precisa de permissão** para enviar commits diretamente a este repositório. O fluxo é:
+
+1. Faça um **fork** deste repositório para a sua conta no GitHub.
+2. Clone **o seu fork** (não o repositório original):
+
+```bash
+git clone https://github.com/<seu-usuario>/desafio_gpdf.git
+cd desafio_gpdf
+```
+
+3. Crie uma branch para a implementação:
+
+```bash
+git checkout -b feat/desafio-catalogo-pedidos
+```
+
+4. Implemente o desafio, faça commits e envie as alterações para o **seu fork**:
+
+```bash
+git add .
+git commit -m "feat: implementação do desafio catálogo e pedidos"
+git push -u origin feat/desafio-catalogo-pedidos
+```
+
+5. No GitHub, abra um **Pull Request** do seu fork (branch da implementação) para o repositório original (`rostandsantos/desafio_gpdf`, branch `main`), para revisão.
+
 ## Entrega
 
-Suba o código neste repositório e inclua instruções para:
+No Pull Request e no `README.md` da raiz, inclua instruções para:
 
 - versões e pré-requisitos;
 - configurar MySQL e variáveis de ambiente;
