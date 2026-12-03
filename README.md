@@ -138,10 +138,8 @@ Suba o código neste repositório e inclua instruções para:
 - configurar MySQL e variáveis de ambiente;
 - iniciar backend e frontend;
 - usar credenciais fictícias de demonstração;
-- consultar endpoints e executar testes;
+- consultar endpoints;
 - entender decisões técnicas e limitações conhecidas.
-
-Inclua testes automatizados para regras de pedido, estoque e autorização. Docker, paginação, OpenAPI e melhorias visuais são opcionais.
 
 ## Critérios de avaliação
 
