@@ -1,193 +1,193 @@
-# Desafio Técnico — Catálogo e Pedidos
+# Catálogo e Pedidos
 
-## Objetivo
+Implementação do desafio técnico da GPDF ([enunciado original](https://github.com/rostandsantos/desafio_gpdf)): catálogo de produtos, carrinho, pedidos com baixa de estoque e consulta de CEP.
 
-Construir uma aplicação web para consultar produtos, criar pedidos e acompanhar o estoque. O desafio avalia uma API REST com Java e Spring Boot, uma interface Vue, persistência em MySQL, autorização por perfis com Spring Security e integração com um serviço externo de CEP.
+- `backend/`: API REST em Java 17 + Spring Boot 4, Spring Security (HTTP Basic + BCrypt), Spring Data JPA, Flyway e MySQL 8.4.
+- `frontend/`: Vue 3 + TypeScript + Vite.
+- `docker-compose.yml`: MySQL, backend e frontend.
 
-## Instruções gerais
+## Rodando com Docker
 
-Implemente o desafio neste repositório (via fork). Antes de alterar arquivos, inspecione a estrutura existente e planeje a solução. Se o repositório estiver vazio além deste README, crie backend e frontend conforme a estrutura esperada abaixo. Trabalhe em etapas pequenas e atualize o README com os comandos reais de configuração e execução.
+Pré-requisitos: Docker e Docker Compose.
 
-## Estrutura esperada do repositório
-
-```text
-desafio_gpdf/
-├── backend/
-├── frontend/
-└── README.md
+```bash
+docker compose up -d --build
 ```
 
-- O backend Spring Boot deve ficar em `backend/`.
-- A aplicação Vue deve ficar em `frontend/`.
-- Mantenha o `README.md` na raiz com as instruções para configurar e executar os dois.
-- Se essa organização não fizer sentido diante da estrutura existente, explique o motivo e sugira uma alternativa.
+| Serviço  | Endereço                |
+|----------|-------------------------|
+| Frontend | http://localhost:5173   |
+| API      | http://localhost:8080   |
+| MySQL    | localhost:3307          |
 
-## Stack obrigatória
+As migrations do Flyway criam as tabelas e os dados de demonstração na primeira subida. Para zerar o banco:
 
-- Java 17 ou superior e Spring Boot.
-- MySQL para persistir produtos, pedidos e itens. Não substitua MySQL por H2.
-- Vue 3 com TypeScript e Vite.
-- Spring Security com roles `ADMIN` e `CLIENT`.
-- BCrypt nas senhas fictícias de demonstração.
-- Consulta de CEP feita pelo backend, nunca diretamente pelo navegador.
+```bash
+docker compose down -v
+```
 
-## Regras de negócio
+As portas e credenciais do banco podem ser trocadas copiando `.env.example` para `.env`.
 
-- Backend é a fonte de verdade para preços e totais.
-- Pedido contém um ou mais itens; quantidades devem ser positivas e os produtos devem existir.
-- Valide o pedido inteiro antes de concluir. Pedido e baixa de estoque devem ser atômicos; falha em qualquer item não pode deixar baixa parcial.
-- Trate concorrência para que pedidos simultâneos não consumam mais unidades do que o estoque. Use uma abordagem transacional simples apropriada ao MySQL e explique-a.
-- `CLIENT` cria pedidos e consulta somente os próprios. `ADMIN` gerencia produtos e consulta todos os pedidos.
-- Catálogo pode ser público; proteja operações de escrita.
-- Se a integração de CEP falhar ou não encontrar o CEP, permita endereço manual e mantenha o pedido disponível.
+## Rodando sem Docker
 
-## Implementação
+Pré-requisitos: Java 17+, Node 20+ e um MySQL 8 rodando.
 
-1. Configure schema ou migrations reproduzíveis para MySQL, variáveis de ambiente e dados fictícios. Não grave credenciais reais.
-2. Use DTOs de entrada e saída, validações e respostas de erro consistentes; não exponha entidades JPA diretamente.
-3. Configure usuários fictícios de demonstração para desenvolvimento, com roles diferentes e senhas BCrypt. Não implemente cadastro, recuperação de senha ou JWT; ficam fora do escopo.
-4. Use HTTP Basic para manter a autenticação simples e documente o comportamento. Configure CORS para o frontend local e faça a interface conseguir enviar as credenciais de demonstração.
-5. Crie no Vue catálogo, carrinho/itens do pedido, endereço com busca de CEP e confirmação. Inclua carregamento, vazio, sucesso e erro.
-6. Isole a integração externa em serviço backend; falha do provedor não deve derrubar a API.
-7. Documente configuração MySQL, variáveis, credenciais fictícias e como iniciar backend/frontend.
+```sql
+CREATE DATABASE catalog;
+CREATE USER 'catalog'@'%' IDENTIFIED BY 'catalog';
+GRANT ALL ON catalog.* TO 'catalog'@'%';
+```
 
-## Restrições e conclusão
+Backend (porta 8080):
 
-- Não invente requisitos novos nem inclua serviços pagos.
-- Prefira código pequeno e legível a arquitetura elaborada.
-- Ao terminar, informe o que implementou, os comandos executados e qualquer limitação restante.
+```bash
+cd backend
+./mvnw spring-boot:run
+```
 
-## Requisitos obrigatórios
+Frontend (porta 5173):
 
-- Java 17 ou superior.
-- Spring Boot para a API REST.
-- MySQL obrigatório para persistir produtos, pedidos e itens.
-- Vue 3 para a interface web.
-- Spring Security com os perfis `ADMIN` e `CLIENT`.
-- Consulta de CEP feita pelo backend a um serviço externo.
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-Não é necessário criar cadastro nem recuperação de senha. Para manter o escopo controlado, use usuários fictícios de demonstração configurados para desenvolvimento, com senhas codificadas com BCrypt. Não use credenciais reais.
+Se quiser só o banco via Docker: `docker compose up -d mysql` e rode o backend com `DB_URL=jdbc:mysql://localhost:3307/catalog`.
 
-## Funcionalidades
+### Variáveis de ambiente
 
-### Catálogo de produtos
+Backend:
 
-- Listar produtos com nome, descrição, preço e estoque disponível.
-- Somente `ADMIN` pode criar, editar ou desativar produtos.
-- A consulta do catálogo pode ser pública.
+| Variável               | Padrão                                | Uso                                   |
+|------------------------|---------------------------------------|---------------------------------------|
+| `DB_URL`               | `jdbc:mysql://localhost:3306/catalog` | URL JDBC do MySQL                     |
+| `DB_USERNAME`          | `catalog`                             | Usuário do banco                      |
+| `DB_PASSWORD`          | `catalog`                             | Senha do banco                        |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5173`               | Origens liberadas, separadas por vírgula |
+| `CEP_API_URL`          | `https://viacep.com.br/ws`            | Provedor de CEP                       |
+| `CEP_API_CONNECT_TIMEOUT` / `CEP_API_READ_TIMEOUT` | `2s` / `3s` | Timeouts da chamada externa   |
 
-### Pedidos
+Frontend: `VITE_API_URL` (padrão `http://localhost:8080`), veja `frontend/.env.example`.
 
-- `CLIENT` autenticado pode criar pedidos com um ou mais produtos e quantidades.
-- Validar produtos existentes, quantidades maiores que zero e estoque suficiente.
-- O backend busca os preços e calcula o total; valores enviados pelo frontend não são confiáveis.
-- Se qualquer item for inválido ou não houver estoque, o pedido inteiro deve falhar sem alterar parcialmente o estoque.
-- Registrar pedido e itens e atualizar o estoque de forma transacional.
-- `CLIENT` consulta os próprios pedidos; `ADMIN` pode consultar todos.
-- Retornar status HTTP apropriados e mensagens de erro compreensíveis.
+## Usuários de demonstração
 
-### Consulta de CEP
+Criados pela migration `V4__seed_demo_data.sql`, com senhas em BCrypt. A tela de login tem atalhos para preencher cada um.
 
-- No formulário de endereço, permitir informar o CEP.
-- O Vue chama o backend, que consulta um serviço de CEP e devolve os dados encontrados.
-- Se o CEP for inválido ou o serviço estiver indisponível, informar o problema e permitir preencher o endereço manualmente.
-- Não é necessário persistir o endereço se isso aumentar demais o escopo; explique a decisão.
+| Usuário | Senha        | Perfil  |
+|---------|--------------|---------|
+| `admin` | `admin123`   | ADMIN   |
+| `maria` | `cliente123` | CLIENT  |
+| `joao`  | `cliente123` | CLIENT  |
 
-## Passo a passo sugerido
+Não existe cadastro nem recuperação de senha, como pedido no enunciado.
 
-1. **Planeje o domínio.** Defina produto, pedido e item do pedido. Desenhe os relacionamentos e descreva as regras de estoque.
-2. **Configure o ambiente.** Crie a aplicação Spring Boot, o projeto Vue e a conexão MySQL. Inclua dados de demonstração.
-3. **Implemente o catálogo.** Crie a API de consulta e as operações administrativas de produto.
-4. **Implemente pedidos.** Valide toda a solicitação, calcule os valores no backend e persista pedido e baixa de estoque em uma transação.
-5. **Adicione Spring Security.** Configure os perfis `ADMIN` e `CLIENT` e proteja as operações conforme as regras abaixo. Demonstre respostas `401` e `403`.
-6. **Construa a interface Vue.** Liste produtos, permita montar e enviar um pedido e exiba estados de carregamento, sucesso e erro. Inclua login simples para os usuários de demonstração.
-7. **Conecte a consulta de CEP.** Faça a chamada externa pelo backend e mantenha o preenchimento manual como alternativa.
-8. **Teste e documente.** Cubra as regras principais e explique como configurar e executar o sistema do zero.
+## Autenticação
 
-## API sugerida
+HTTP Basic, sem sessão no servidor (`STATELESS`). O frontend valida as credenciais chamando `GET /api/auth/me` e guarda o header no `sessionStorage` da aba; fechar a aba ou clicar em Sair descarta.
 
-Os caminhos e formatos podem ser diferentes; documente o contrato escolhido.
+Respostas `401` e `403` vêm em JSON e **sem** o header `WWW-Authenticate`, para o navegador não abrir aquele popup nativo de login quando a senha está errada.
 
-- `GET /api/products` — consultar catálogo.
-- `POST /api/products` — criar produto (`ADMIN`).
-- `PUT /api/products/{id}` — atualizar produto (`ADMIN`).
-- `POST /api/orders` — criar pedido (`CLIENT`).
-- `GET /api/orders` — pedidos próprios (`CLIENT`) ou todos (`ADMIN`).
-- `GET /api/addresses/cep/{cep}` — consultar CEP pelo backend.
+## Endpoints
 
-Exemplo de requisição para criar pedido:
+| Método | Rota                         | Acesso          | Descrição |
+|--------|------------------------------|-----------------|-----------|
+| GET    | `/api/products`              | público         | Produtos ativos. ADMIN pode passar `?includeInactive=true` |
+| GET    | `/api/products/{id}`         | público         | Detalhe de um produto |
+| POST   | `/api/products`              | ADMIN           | Cria produto |
+| PUT    | `/api/products/{id}`         | ADMIN           | Atualiza nome, descrição, preço, estoque e `active` |
+| DELETE | `/api/products/{id}`         | ADMIN           | Desativa o produto (não apaga, os pedidos antigos continuam apontando para ele) |
+| POST   | `/api/orders`                | CLIENT          | Cria pedido |
+| GET    | `/api/orders`                | CLIENT / ADMIN  | CLIENT vê os próprios, ADMIN vê todos |
+| GET    | `/api/orders/{id}`           | CLIENT / ADMIN  | CLIENT recebe `403` se o pedido for de outro cliente |
+| GET    | `/api/addresses/cep/{cep}`   | autenticado     | Consulta o CEP no ViaCEP |
+| GET    | `/api/auth/me`               | autenticado     | Usuário logado |
+
+Erros seguem sempre o mesmo formato:
 
 ```json
 {
-  "items": [
-    { "productId": 1, "quantity": 2 },
-    { "productId": 3, "quantity": 1 }
-  ],
-  "address": {
-    "cep": "01001000",
-    "number": "100",
-    "complement": "Apto 12"
-  }
+  "timestamp": "2026-12-03T14:12:17.197",
+  "status": 409,
+  "error": "Conflict",
+  "message": "Estoque insuficiente: Cookie de pistache (disponível: 3, pedido: 50)",
+  "fieldErrors": null
 }
 ```
 
-Não envie preço ou total como fonte de verdade. Se esses campos forem recebidos, o backend deve ignorá-los ou rejeitá-los.
+`fieldErrors` vem preenchido nos `400` de validação, com o caminho do campo (`items[0].quantity`, `address.number`...).
 
-## Cenários mínimos de verificação
-
-- Criar pedido válido e conferir pedido, total e estoque atualizado.
-- Pedir mais unidades que o estoque e conferir que nada foi baixado parcialmente.
-- Enviar quantidade zero ou produto inexistente.
-- Verificar que `CLIENT` não cadastra produtos e que `ADMIN` consegue.
-- Verificar que um cliente não consulta pedidos de outro cliente.
-- Testar CEP válido, inexistente e indisponibilidade da integração; o pedido deve continuar possível com endereço manual.
-- Verificar que requisições concorrentes não vendem além do estoque. Explique a estratégia adotada.
-
-## Como entregar (fork + Pull Request)
-
-Você **não precisa de permissão** para enviar commits diretamente a este repositório. O fluxo é:
-
-1. Faça um **fork** deste repositório para a sua conta no GitHub.
-2. Clone **o seu fork** (não o repositório original):
+### Exemplos
 
 ```bash
-git clone https://github.com/<seu-usuario>/desafio_gpdf.git
-cd desafio_gpdf
+# catálogo
+curl http://localhost:8080/api/products
+
+# 401 sem login e 403 com cliente
+curl -i -X POST http://localhost:8080/api/products -H 'Content-Type: application/json' -d '{"name":"X","price":1,"stock":1}'
+curl -i -u maria:cliente123 -X POST http://localhost:8080/api/products -H 'Content-Type: application/json' -d '{"name":"X","price":1,"stock":1}'
+
+# admin cria produto
+curl -u admin:admin123 -X POST http://localhost:8080/api/products -H 'Content-Type: application/json' \
+  -d '{"name":"Cookie de aveia","description":"Com passas","price":9.90,"stock":12}'
+
+# pedido só com CEP + número: o backend completa o endereço
+curl -u maria:cliente123 -X POST http://localhost:8080/api/orders -H 'Content-Type: application/json' -d '{
+  "items": [{ "productId": 1, "quantity": 2 }, { "productId": 3, "quantity": 1 }],
+  "address": { "cep": "01001000", "number": "100", "complement": "Apto 12" }
+}'
+
+# pedido com endereço manual (CEP inexistente ou ViaCEP fora do ar)
+curl -u maria:cliente123 -X POST http://localhost:8080/api/orders -H 'Content-Type: application/json' -d '{
+  "items": [{ "productId": 1, "quantity": 1 }],
+  "address": { "cep": "99999999", "street": "Rua Fictícia", "number": "42", "neighborhood": "Centro", "city": "Maceió", "state": "AL" }
+}'
+
+# consulta de CEP
+curl -u maria:cliente123 http://localhost:8080/api/addresses/cep/01001000
 ```
 
-3. Crie uma branch para a implementação:
+## Decisões técnicas
+
+**Preço e total.** O pedido recebe só `productId` e `quantity`. Preço unitário, subtotal e total são calculados com o preço do banco no momento do pedido e gravados em `order_items`. Campos extras como `price` ou `total` são ignorados pelo Jackson.
+
+**Validação antes de mexer no estoque.** Itens repetidos são somados, depois o serviço confere se todos os produtos existem e estão ativos e se há estoque para todos. Se algo falhar, a resposta lista todos os itens com problema de uma vez (`400` para produto inválido, `409` para estoque).
+
+**Atomicidade e concorrência.** Tudo roda em uma única transação (`@Transactional`). A baixa de estoque é um `UPDATE` condicional por produto:
+
+```sql
+UPDATE products SET stock = stock - :quantity
+WHERE id = :productId AND active = true AND stock >= :quantity
+```
+
+No InnoDB esse `UPDATE` trava a linha e sempre lê o valor mais recente, então dois pedidos simultâneos para o mesmo produto são serializados e o segundo enxerga o estoque já baixado. Se alguma linha não for atualizada (retorno `0`), o serviço lança exceção e o rollback desfaz as baixas anteriores do mesmo pedido, nada fica parcial. A conferência de estoque feita antes serve só para dar uma mensagem melhor, quem garante é o `UPDATE`.
+
+Os produtos são atualizados sempre em ordem crescente de id, para dois pedidos com os mesmos itens não travarem um esperando o outro. Se mesmo assim o MySQL acusar deadlock ou timeout de lock, a API responde `409` pedindo para tentar de novo. Não usei lock otimista (`@Version`) porque ele faria pedidos concorrentes falharem mesmo quando há estoque para todos.
+
+O teste `OrderApiTests.concurrentOrdersDoNotOversell` dispara 20 pedidos simultâneos para um produto com estoque 5 e confere que exatamente 5 passam e o estoque termina em 0.
+
+**CEP.** O ViaCEP é chamado só pelo backend (`ViaCepClient`), com timeouts curtos. O `CepService` traduz os resultados: CEP mal formatado `400`, não encontrado `404`, provedor fora do ar ou lento `503`. O frontend mostra o aviso e libera o preenchimento manual. Na criação do pedido, se o endereço vier completo o backend não consulta o CEP; se vier só CEP e número (como no exemplo do enunciado), ele tenta completar e, se não conseguir, responde `400` pedindo o endereço manual. Para simular a indisponibilidade basta subir com `CEP_API_URL=http://localhost:1`.
+
+**Endereço persistido.** O endereço de entrega fica gravado no próprio pedido (colunas em `orders`). Como era pouco código a mais, achei melhor do que descartar a informação.
+
+**Produtos desativados** somem do catálogo e não podem ser pedidos, mas continuam no banco por causa dos pedidos antigos.
+
+**Schema.** Flyway com `ddl-auto=validate`, então o Hibernate só confere se as entidades batem com as migrations.
+
+## Testes
+
+Testes de integração em `backend/src/test` com MockMvc e MySQL real via Testcontainers (precisa do Docker rodando). O ViaCEP é mockado.
 
 ```bash
-git checkout -b feat/desafio-catalogo-pedidos
+cd backend
+./mvnw test
 ```
 
-4. Implemente o desafio, faça commits e envie as alterações para o **seu fork**:
+Cobrem: pedido válido com total e estoque conferidos, estoque insuficiente sem baixa parcial, quantidade zero, produto inexistente, `401`/`403` nas rotas protegidas, cliente sem acesso a pedido de outro cliente, CEP válido/inexistente/indisponível com pedido manual, e pedidos concorrentes.
 
-```bash
-git add .
-git commit -m "feat: implementação do desafio catálogo e pedidos"
-git push -u origin feat/desafio-catalogo-pedidos
-```
+## Limitações conhecidas
 
-5. No GitHub, abra um **Pull Request** do seu fork (branch da implementação) para o repositório original (`rostandsantos/desafio_gpdf`, branch `main`), para revisão.
-
-## Entrega
-
-No Pull Request e no `README.md` da raiz, inclua instruções para:
-
-- versões e pré-requisitos;
-- configurar MySQL e variáveis de ambiente;
-- iniciar backend e frontend;
-- usar credenciais fictícias de demonstração;
-- consultar endpoints;
-- entender decisões técnicas e limitações conhecidas.
-
-## Critérios de avaliação
-
-- Regras de negócio corretas e ausência de baixa parcial de estoque.
-- Uso adequado de transação e persistência MySQL.
-- API Spring Boot organizada e clara.
-- Autenticação e autorização coerentes com os perfis.
-- Interface Vue integrada à API e tratamento de estados e erros.
-- Consulta de CEP encapsulada no backend e com fallback manual.
-- Instruções reproduzíveis e capacidade de explicar as escolhas.
+- HTTP Basic manda a senha em toda requisição; serve para o escopo do desafio, mas em produção precisaria de HTTPS e provavelmente outro esquema de autenticação.
+- Não há paginação na listagem de produtos e pedidos.
+- O pedido não tem status (pago, enviado, cancelado) nem cancelamento com devolução de estoque, porque o enunciado não pede.
+- O `PUT` de produto define o estoque com valor absoluto. Se um admin editar o estoque enquanto pedidos estão sendo feitos, vale o último que gravar.

@@ -1,0 +1,295 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue'
+import { api } from '../api'
+import { ApiError } from '../api/http'
+import type { Product } from '../api/types'
+import StatusView from '../components/StatusView.vue'
+import { formatPrice } from '../utils/format'
+
+const products = ref<Product[]>([])
+const loading = ref(true)
+const error = ref('')
+const feedback = ref('')
+
+const editing = ref<Product | null>(null)
+const formOpen = ref(false)
+const saving = ref(false)
+const formError = ref('')
+const fieldErrors = ref<Record<string, string>>({})
+const form = reactive({ name: '', description: '', price: '', stock: '', active: true })
+
+const activeCount = computed(() => products.value.filter((product) => product.active).length)
+
+async function load() {
+  loading.value = true
+  error.value = ''
+  try {
+    products.value = await api.products(true)
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'Não foi possível carregar os produtos.'
+  } finally {
+    loading.value = false
+  }
+}
+
+function openForm(product: Product | null) {
+  editing.value = product
+  form.name = product?.name ?? ''
+  form.description = product?.description ?? ''
+  form.price = product ? String(product.price) : ''
+  form.stock = product ? String(product.stock) : ''
+  form.active = product?.active ?? true
+  formError.value = ''
+  fieldErrors.value = {}
+  formOpen.value = true
+}
+
+function toNumber(value: string) {
+  return value.trim() === '' ? null : Number(value)
+}
+
+async function save() {
+  saving.value = true
+  formError.value = ''
+  fieldErrors.value = {}
+
+  const input = {
+    name: form.name,
+    description: form.description,
+    price: toNumber(form.price.replace(',', '.')),
+    stock: toNumber(form.stock),
+    active: form.active,
+  }
+
+  try {
+    if (editing.value) {
+      await api.updateProduct(editing.value.id, input)
+      feedback.value = `${input.name} atualizado.`
+    } else {
+      await api.createProduct(input)
+      feedback.value = `${input.name} criado.`
+    }
+    formOpen.value = false
+    await load()
+  } catch (err) {
+    formError.value = err instanceof ApiError ? err.message : 'Não foi possível salvar.'
+    if (err instanceof ApiError) fieldErrors.value = err.fieldErrors
+  } finally {
+    saving.value = false
+  }
+}
+
+async function deactivate(product: Product) {
+  if (!confirm(`Desativar ${product.name}? Ele deixa de aparecer no catálogo.`)) return
+  try {
+    await api.deactivateProduct(product.id)
+    feedback.value = `${product.name} desativado.`
+    await load()
+  } catch (err) {
+    error.value = err instanceof ApiError ? err.message : 'Não foi possível desativar.'
+  }
+}
+
+onMounted(load)
+</script>
+
+<template>
+  <main class="page">
+    <div class="page-header">
+      <div>
+        <p class="eyebrow">Administração</p>
+        <h1 class="title">Produtos</h1>
+        <p class="subtitle">{{ activeCount }} ativos de {{ products.length }} cadastrados</p>
+      </div>
+      <button class="button" @click="openForm(null)">Novo produto</button>
+    </div>
+
+    <p v-if="feedback" class="notice success feedback">{{ feedback }}</p>
+
+    <StatusView v-if="loading" state="loading" message="Carregando produtos..." />
+    <StatusView v-else-if="error" state="error" title="Ops" :message="error" @retry="load" />
+    <StatusView v-else-if="products.length === 0" state="empty" title="Nenhum produto" message="Cadastre o primeiro produto do catálogo." />
+
+    <div v-else class="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Produto</th>
+            <th>Preço</th>
+            <th>Estoque</th>
+            <th>Status</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="product in products" :key="product.id" :class="{ inactive: !product.active }">
+            <td>
+              <strong>{{ product.name }}</strong>
+              <span class="description">{{ product.description }}</span>
+            </td>
+            <td>{{ formatPrice(product.price) }}</td>
+            <td>{{ product.stock }}</td>
+            <td>
+              <span class="pill" :class="product.active ? 'success' : 'muted'">
+                {{ product.active ? 'Ativo' : 'Inativo' }}
+              </span>
+            </td>
+            <td>
+              <div class="row-actions">
+                <button class="button ghost small" @click="openForm(product)">Editar</button>
+                <button v-if="product.active" class="button danger small" @click="deactivate(product)">Desativar</button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div v-if="formOpen" class="overlay" @click.self="formOpen = false">
+      <form class="card modal" @submit.prevent="save">
+        <h2>{{ editing ? 'Editar produto' : 'Novo produto' }}</h2>
+
+        <div class="field">
+          <label for="name">Nome</label>
+          <input id="name" v-model="form.name" class="input" :class="{ invalid: fieldErrors.name }" />
+          <span v-if="fieldErrors.name" class="field-error">{{ fieldErrors.name }}</span>
+        </div>
+
+        <div class="field">
+          <label for="description">Descrição</label>
+          <textarea id="description" v-model="form.description" class="input" />
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="price">Preço (R$)</label>
+            <input id="price" v-model="form.price" class="input" inputmode="decimal" :class="{ invalid: fieldErrors.price }" />
+            <span v-if="fieldErrors.price" class="field-error">{{ fieldErrors.price }}</span>
+          </div>
+          <div class="field">
+            <label for="stock">Estoque</label>
+            <input id="stock" v-model="form.stock" class="input" inputmode="numeric" :class="{ invalid: fieldErrors.stock }" />
+            <span v-if="fieldErrors.stock" class="field-error">{{ fieldErrors.stock }}</span>
+          </div>
+        </div>
+
+        <label v-if="editing" class="toggle">
+          <input v-model="form.active" type="checkbox" />
+          Produto ativo no catálogo
+        </label>
+
+        <p v-if="formError" class="notice error">{{ formError }}</p>
+
+        <div class="modal-actions">
+          <button type="button" class="button ghost" @click="formOpen = false">Cancelar</button>
+          <button class="button" :disabled="saving">{{ saving ? 'Salvando...' : 'Salvar' }}</button>
+        </div>
+      </form>
+    </div>
+  </main>
+</template>
+
+<style scoped>
+.feedback {
+  margin-bottom: 16px;
+}
+
+.table-wrap {
+  padding: 0;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  padding: 14px 20px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--secondary);
+  border-bottom: 1px solid var(--border);
+}
+
+td {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+tr.inactive td {
+  opacity: 0.55;
+}
+
+.description {
+  display: block;
+  max-width: 360px;
+  font-size: 13px;
+  color: var(--secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--overlay);
+}
+
+.modal {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(480px, 100%);
+  padding: 28px;
+  box-shadow: var(--shadow-card);
+}
+
+.modal h2 {
+  font-size: 22px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--secondary);
+}
+
+.toggle input {
+  accent-color: var(--brand);
+  width: 18px;
+  height: 18px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+</style>

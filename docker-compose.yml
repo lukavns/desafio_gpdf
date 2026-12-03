@@ -1,0 +1,60 @@
+services:
+
+  mysql:
+    image: mysql:8.4
+    container_name: gpdf-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${DB_NAME:-catalog}
+      MYSQL_USER: ${DB_USERNAME:-catalog}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-catalog}
+    ports:
+      - "${MYSQL_PORT:-3307}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks:
+      - gpdf-network
+
+  backend:
+    build:
+      context: ./backend
+    container_name: gpdf-backend
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/${DB_NAME:-catalog}
+      DB_USERNAME: ${DB_USERNAME:-catalog}
+      DB_PASSWORD: ${DB_PASSWORD:-catalog}
+      CORS_ALLOWED_ORIGINS: http://localhost:${FRONTEND_PORT:-5173},http://127.0.0.1:${FRONTEND_PORT:-5173}
+      CEP_API_URL: ${CEP_API_URL:-https://viacep.com.br/ws}
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - gpdf-network
+    restart: on-failure
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:${BACKEND_PORT:-8080}
+    container_name: gpdf-frontend
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      - backend
+    networks:
+      - gpdf-network
+
+volumes:
+  mysql_data:
+
+networks:
+  gpdf-network:
+    driver: bridge
