@@ -1,7 +1,8 @@
 package com.gpdf.catalog.dto.response;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 import com.gpdf.catalog.entity.Order;
@@ -15,7 +16,7 @@ public record OrderResponseDto(
     List<OrderItemResponseDto> items,
     BigDecimal total,
     Address address,
-    LocalDateTime createdAt
+    OffsetDateTime createdAt
 ) {
     public record Address(
         String cep,
@@ -42,7 +43,7 @@ public record OrderResponseDto(
                         order.getCity(),
                         order.getState()
                 ))
-                .createdAt(order.getCreatedAt())
+                .createdAt(order.getCreatedAt().atZone(ZoneId.systemDefault()).toOffsetDateTime())
                 .build();
     }
 }

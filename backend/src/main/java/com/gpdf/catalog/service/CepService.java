@@ -38,11 +38,11 @@ public class CepService {
             response = viaCepClient.find(digits);
         } catch (RestClientException ex) {
             log.warn("CEP lookup failed for {}: {}", digits, ex.getMessage());
-            throw new ServiceUnavailableException("Serviço de CEP indisponível, preencha o endereço manualmente");
+            throw new ServiceUnavailableException("Serviço de CEP indisponível no momento. Preencha o endereço manualmente.");
         }
 
         if (response == null || Boolean.TRUE.equals(response.erro())) {
-            throw new ResourceNotFoundException("CEP não encontrado, preencha o endereço manualmente");
+            throw new ResourceNotFoundException("CEP não encontrado. Preencha o endereço manualmente.");
         }
 
         return new CepResponseDto(
