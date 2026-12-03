@@ -2,13 +2,14 @@
 import { computed, nextTick, reactive, ref } from 'vue'
 import { api } from '../api'
 import { ApiError } from '../api/http'
-import type { Address, Order } from '../api/types'
+import type { Address, Order, PaymentMethod } from '../api/types'
 import Icon from '../components/Icon.vue'
 import ProductImage from '../components/ProductImage.vue'
 import Skeleton from '../components/Skeleton.vue'
 import StatusView from '../components/StatusView.vue'
 import { useCart } from '../stores/cart'
 import { formatCep, formatPrice } from '../utils/format'
+import { paymentLabel, paymentMethods } from '../utils/payment'
 import { brazilianStates } from '../utils/states'
 import { focusFirstError, required, type FieldErrors } from '../utils/validation'
 
@@ -24,6 +25,8 @@ const address = reactive<Address>({
   state: '',
 })
 
+const paymentMethod = ref<PaymentMethod | null>(null)
+const paymentIcons = { PIX: 'pix', CREDIT_CARD: 'card', DEBIT_CARD: 'card', CASH: 'cash' } as const
 const cepStatus = ref<'idle' | 'loading' | 'found' | 'failed'>('idle')
 const cepMessage = ref('')
 const lookedUpCep = ref('')
@@ -96,6 +99,7 @@ function validate() {
   if (!required(address.neighborhood)) found.neighborhood = 'Informe o bairro'
   if (!required(address.city)) found.city = 'Informe a cidade'
   if (!required(address.state)) found.state = 'Selecione o estado'
+  if (!paymentMethod.value) found.payment = 'Escolha a forma de pagamento'
 
   return found
 }
@@ -105,7 +109,7 @@ async function submit() {
   errors.value = validate()
 
   if (Object.keys(errors.value).length > 0) {
-    error.value = 'Preencha os campos obrigatórios do endereço.'
+    error.value = 'Preencha os campos obrigatórios.'
     await nextTick()
     focusFirstError(errors.value)
     return
@@ -115,13 +119,16 @@ async function submit() {
 
   try {
     const items = cart.lines.map((line) => ({ productId: line.product.id, quantity: line.quantity }))
-    placedOrder.value = await api.createOrder(items, { ...address, cep: cepDigits.value })
+    placedOrder.value = await api.createOrder(items, { ...address, cep: cepDigits.value }, paymentMethod.value!)
     cart.clear()
   } catch (err) {
     if (err instanceof ApiError) {
       error.value = err.message
       errors.value = Object.fromEntries(
-        Object.entries(err.fieldErrors).map(([field, message]) => [field.replace('address.', ''), message]),
+        Object.entries(err.fieldErrors).map(([field, message]) => [
+          field === 'paymentMethod' ? 'payment' : field.replace('address.', ''),
+          message,
+        ]),
       )
       if (err.status === 409 || err.status === 400) {
         api.products().then(cart.syncProducts).catch(() => {})
@@ -145,6 +152,7 @@ async function submit() {
           {{ placedOrder.items.length }} {{ placedOrder.items.length === 1 ? 'item' : 'itens' }},
           total de <strong>{{ formatPrice(placedOrder.total) }}</strong>
         </p>
+        <p class="subtitle">Pagamento: {{ paymentLabel(placedOrder.paymentMethod) }}</p>
         <p class="subtitle">
           Entrega em {{ placedOrder.address.street }}, {{ placedOrder.address.number }},
           {{ placedOrder.address.city }}/{{ placedOrder.address.state }}
@@ -329,6 +337,26 @@ async function submit() {
               </div>
             </div>
           </section>
+
+          <section class="card">
+            <h2 class="section-title">Pagamento <span class="required">*</span></h2>
+            <div id="payment" class="payment-options" tabindex="-1">
+              <label
+                v-for="method in paymentMethods"
+                :key="method.value"
+                class="payment-option"
+                :class="{ selected: paymentMethod === method.value, invalid: errors.payment }"
+              >
+                <input v-model="paymentMethod" type="radio" name="payment" :value="method.value" @change="clearError('payment')" />
+                <span class="payment-icon"><Icon :name="paymentIcons[method.value]" /></span>
+                <span class="payment-text">
+                  <strong>{{ method.label }}</strong>
+                  <span>{{ method.hint }}</span>
+                </span>
+              </label>
+            </div>
+            <span v-if="errors.payment" class="field-error">{{ errors.payment }}</span>
+          </section>
         </div>
 
         <aside class="card summary">
@@ -371,6 +399,79 @@ async function submit() {
   font-size: 18px;
   font-weight: 600;
   margin-bottom: 16px;
+}
+
+.section-title .required {
+  color: var(--brand);
+}
+
+.payment-options {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  outline: none;
+}
+
+.payment-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  background: var(--card-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.payment-option:hover {
+  border-color: #4a372e;
+}
+
+.payment-option.invalid {
+  border-color: rgba(255, 107, 95, 0.5);
+}
+
+.payment-option.selected {
+  border-color: var(--brand);
+  background: rgba(213, 138, 69, 0.08);
+}
+
+.payment-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.payment-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+  color: var(--secondary);
+}
+
+.payment-option.selected .payment-icon {
+  background: var(--brand);
+  color: #1b100b;
+}
+
+.payment-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+
+.payment-text span {
+  font-size: 13px;
+  color: var(--secondary);
+}
+
+.payment-options + .field-error {
+  display: block;
+  margin-top: 10px;
 }
 
 .legend {

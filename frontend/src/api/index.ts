@@ -1,5 +1,5 @@
 import { request } from './http'
-import type { Address, CepResult, Order, Product, ProductInput, User } from './types'
+import type { Address, CepResult, Order, PaymentMethod, Product, ProductInput, User } from './types'
 
 export const api = {
   me: () => request<User>('/api/auth/me'),
@@ -14,8 +14,8 @@ export const api = {
     request<void>(`/api/products/${id}`, { method: 'DELETE' }),
 
   orders: () => request<Order[]>('/api/orders'),
-  createOrder: (items: { productId: number, quantity: number }[], address: Address) =>
-    request<Order>('/api/orders', { method: 'POST', body: JSON.stringify({ items, address }) }),
+  createOrder: (items: { productId: number, quantity: number }[], address: Address, paymentMethod: PaymentMethod) =>
+    request<Order>('/api/orders', { method: 'POST', body: JSON.stringify({ items, address, paymentMethod }) }),
 
   cep: (cep: string) => request<CepResult>(`/api/addresses/cep/${cep}`),
 }

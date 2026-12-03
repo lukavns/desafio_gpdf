@@ -1,5 +1,7 @@
 export type Role = 'ADMIN' | 'CLIENT'
 
+export type PaymentMethod = 'PIX' | 'CREDIT_CARD' | 'DEBIT_CARD' | 'CASH'
+
 export interface User {
   id: number
   name: string
@@ -48,6 +50,7 @@ export interface CepResult {
 export interface OrderItem {
   productId: number
   productName: string
+  productImageUrl: string | null
   quantity: number
   unitPrice: number
   subtotal: number
@@ -58,6 +61,7 @@ export interface Order {
   customer: string
   items: OrderItem[]
   total: number
+  paymentMethod: PaymentMethod
   address: Address
   createdAt: string
 }
