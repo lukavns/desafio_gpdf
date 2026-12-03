@@ -95,7 +95,7 @@ Respostas `401` e `403` vêm em JSON e **sem** o header `WWW-Authenticate`, para
 | GET    | `/api/products`              | público         | Produtos ativos. ADMIN pode passar `?includeInactive=true` |
 | GET    | `/api/products/{id}`         | público         | Detalhe de um produto |
 | POST   | `/api/products`              | ADMIN           | Cria produto |
-| PUT    | `/api/products/{id}`         | ADMIN           | Atualiza nome, descrição, preço, estoque e `active` |
+| PUT    | `/api/products/{id}`         | ADMIN           | Atualiza nome, descrição, preço, estoque, imagem e `active` |
 | DELETE | `/api/products/{id}`         | ADMIN           | Desativa o produto (não apaga, os pedidos antigos continuam apontando para ele) |
 | POST   | `/api/orders`                | CLIENT          | Cria pedido |
 | GET    | `/api/orders`                | CLIENT / ADMIN  | CLIENT vê os próprios, ADMIN vê todos |
@@ -171,6 +171,8 @@ O teste `OrderApiTests.concurrentOrdersDoNotOversell` dispara 20 pedidos simult�
 **Endereço persistido.** O endereço de entrega fica gravado no próprio pedido (colunas em `orders`). Como era pouco código a mais, achei melhor do que descartar a informação.
 
 **Produtos desativados** somem do catálogo e não podem ser pedidos, mas continuam no banco por causa dos pedidos antigos.
+
+**Imagens dos produtos.** O produto tem um campo opcional `imageUrl`. As fotos dos produtos de exemplo ficam em `frontend/public/products` e vieram do [Unsplash](https://unsplash.com/license), que libera uso gratuito. Produtos sem imagem mostram um placeholder.
 
 **Schema.** Flyway com `ddl-auto=validate`, então o Hibernate só confere se as entidades batem com as migrations.
 
