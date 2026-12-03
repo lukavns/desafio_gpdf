@@ -45,25 +45,24 @@ onMounted(load)
 <template>
   <main class="page">
     <div class="page-header">
-      <div>
-        <p class="eyebrow">Catálogo</p>
-        <h1 class="title">Produtos</h1>
-        <p class="subtitle">Preço e estoque atualizados direto do servidor.</p>
-      </div>
+      <h1 class="title">Produtos</h1>
       <input v-model="search" class="input search" placeholder="Buscar produto" />
     </div>
 
     <div v-if="loading" class="grid">
       <div v-for="index in 6" :key="index" class="card skeleton-card">
-        <Skeleton width="60%" height="20px" />
-        <Skeleton height="12px" />
-        <Skeleton width="75%" height="12px" />
-        <div class="skeleton-bottom">
-          <div class="skeleton-price">
-            <Skeleton width="110px" height="26px" />
-            <Skeleton width="80px" height="12px" />
+        <Skeleton height="auto" radius="0" class="skeleton-cover" />
+        <div class="skeleton-content">
+          <Skeleton width="60%" height="20px" />
+          <Skeleton height="12px" />
+          <Skeleton width="75%" height="12px" />
+          <div class="skeleton-bottom">
+            <div class="skeleton-price">
+              <Skeleton width="110px" height="26px" />
+              <Skeleton width="80px" height="12px" />
+            </div>
+            <Skeleton width="96px" height="34px" radius="9999px" />
           </div>
-          <Skeleton width="96px" height="34px" radius="9999px" />
         </div>
       </div>
     </div>
@@ -106,15 +105,26 @@ onMounted(load)
 .skeleton-card {
   display: flex;
   flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.skeleton-cover {
+  aspect-ratio: 4 / 3;
+}
+
+.skeleton-content {
+  display: flex;
+  flex-direction: column;
   gap: 12px;
-  min-height: 170px;
+  padding: 18px 20px 20px;
 }
 
 .skeleton-bottom {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  margin-top: auto;
+  margin-top: 8px;
 }
 
 .skeleton-price {

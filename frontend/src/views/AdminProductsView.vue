@@ -3,9 +3,11 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { api } from '../api'
 import { ApiError } from '../api/http'
 import type { Product } from '../api/types'
+import ProductImage from '../components/ProductImage.vue'
 import Skeleton from '../components/Skeleton.vue'
 import StatusView from '../components/StatusView.vue'
 import { formatPrice } from '../utils/format'
+import { focusFirstError, required, type FieldErrors } from '../utils/validation'
 
 const products = ref<Product[]>([])
 const loading = ref(true)
@@ -16,8 +18,8 @@ const editing = ref<Product | null>(null)
 const formOpen = ref(false)
 const saving = ref(false)
 const formError = ref('')
-const fieldErrors = ref<Record<string, string>>({})
-const form = reactive({ name: '', description: '', price: '', stock: '', active: true })
+const fieldErrors = ref<FieldErrors>({})
+const form = reactive({ name: '', description: '', price: '', stock: '', imageUrl: '', active: true })
 
 const activeCount = computed(() => products.value.filter((product) => product.active).length)
 
@@ -39,6 +41,7 @@ function openForm(product: Product | null) {
   form.description = product?.description ?? ''
   form.price = product ? String(product.price) : ''
   form.stock = product ? String(product.stock) : ''
+  form.imageUrl = product?.imageUrl ?? ''
   form.active = product?.active ?? true
   formError.value = ''
   fieldErrors.value = {}
@@ -46,19 +49,40 @@ function openForm(product: Product | null) {
 }
 
 function toNumber(value: string) {
-  return value.trim() === '' ? null : Number(value)
+  return value.trim() === '' ? null : Number(value.replace(',', '.'))
+}
+
+function validate() {
+  const found: FieldErrors = {}
+  const price = toNumber(form.price)
+  const stock = toNumber(form.stock)
+
+  if (!required(form.name)) found.name = 'Informe o nome'
+  if (price === null) found.price = 'Informe o preço'
+  else if (Number.isNaN(price) || price < 0) found.price = 'Preço inválido'
+  if (stock === null) found.stock = 'Informe o estoque'
+  else if (!Number.isInteger(stock) || stock < 0) found.stock = 'Use um número inteiro a partir de 0'
+
+  return found
 }
 
 async function save() {
-  saving.value = true
   formError.value = ''
-  fieldErrors.value = {}
+  fieldErrors.value = validate()
+
+  if (Object.keys(fieldErrors.value).length > 0) {
+    focusFirstError(fieldErrors.value)
+    return
+  }
+
+  saving.value = true
 
   const input = {
     name: form.name,
     description: form.description,
-    price: toNumber(form.price.replace(',', '.')),
+    price: toNumber(form.price),
     stock: toNumber(form.stock),
+    imageUrl: form.imageUrl,
     active: form.active,
   }
 
@@ -98,8 +122,7 @@ onMounted(load)
   <main class="page">
     <div class="page-header">
       <div>
-        <p class="eyebrow">Administração</p>
-        <h1 class="title">Produtos</h1>
+        <h1 class="title">Gerenciar produtos</h1>
         <Skeleton v-if="loading" width="170px" height="14px" class="skeleton-gap" />
         <p v-else class="subtitle">{{ activeCount }} ativos de {{ products.length }} cadastrados</p>
       </div>
@@ -126,8 +149,13 @@ onMounted(load)
           <template v-if="loading">
             <tr v-for="index in 6" :key="index">
               <td>
-                <Skeleton width="180px" height="16px" />
-                <Skeleton width="260px" height="12px" class="skeleton-gap" />
+                <div class="product-cell">
+                  <Skeleton width="48px" height="48px" radius="10px" />
+                  <div>
+                    <Skeleton width="180px" height="16px" />
+                    <Skeleton width="240px" height="12px" class="skeleton-gap" />
+                  </div>
+                </div>
               </td>
               <td><Skeleton width="70px" /></td>
               <td><Skeleton width="30px" /></td>
@@ -143,8 +171,13 @@ onMounted(load)
           <template v-else>
             <tr v-for="product in products" :key="product.id" :class="{ inactive: !product.active }">
               <td>
-                <strong>{{ product.name }}</strong>
-                <span class="description">{{ product.description }}</span>
+                <div class="product-cell">
+                  <ProductImage :src="product.imageUrl" :alt="product.name" class="thumb" />
+                  <div>
+                    <strong>{{ product.name }}</strong>
+                    <span class="description">{{ product.description }}</span>
+                  </div>
+                </div>
               </td>
               <td>{{ formatPrice(product.price) }}</td>
               <td>{{ product.stock }}</td>
@@ -166,31 +199,69 @@ onMounted(load)
     </div>
 
     <div v-if="formOpen" class="overlay" @click.self="formOpen = false">
-      <form class="card modal" @submit.prevent="save">
+      <form class="card modal" novalidate @submit.prevent="save">
         <h2>{{ editing ? 'Editar produto' : 'Novo produto' }}</h2>
 
         <div class="field">
-          <label for="name">Nome</label>
-          <input id="name" v-model="form.name" class="input" :class="{ invalid: fieldErrors.name }" />
+          <label for="name">Nome <span class="required">*</span></label>
+          <input
+            id="name"
+            v-model="form.name"
+            class="input"
+            :class="{ invalid: fieldErrors.name }"
+            placeholder="Ex: Cookie de aveia"
+            @input="delete fieldErrors.name"
+          />
           <span v-if="fieldErrors.name" class="field-error">{{ fieldErrors.name }}</span>
         </div>
 
         <div class="field">
-          <label for="description">Descrição</label>
-          <textarea id="description" v-model="form.description" class="input" />
+          <label for="description">Descrição <span class="optional">(opcional)</span></label>
+          <textarea id="description" v-model="form.description" class="input" placeholder="Ex: Com passas e canela" />
         </div>
 
         <div class="row">
           <div class="field">
-            <label for="price">Preço (R$)</label>
-            <input id="price" v-model="form.price" class="input" inputmode="decimal" :class="{ invalid: fieldErrors.price }" />
+            <label for="price">Preço (R$) <span class="required">*</span></label>
+            <input
+              id="price"
+              v-model="form.price"
+              class="input"
+              inputmode="decimal"
+              :class="{ invalid: fieldErrors.price }"
+              placeholder="Ex: 9,90"
+              @input="delete fieldErrors.price"
+            />
             <span v-if="fieldErrors.price" class="field-error">{{ fieldErrors.price }}</span>
           </div>
           <div class="field">
-            <label for="stock">Estoque</label>
-            <input id="stock" v-model="form.stock" class="input" inputmode="numeric" :class="{ invalid: fieldErrors.stock }" />
+            <label for="stock">Estoque <span class="required">*</span></label>
+            <input
+              id="stock"
+              v-model="form.stock"
+              class="input"
+              inputmode="numeric"
+              :class="{ invalid: fieldErrors.stock }"
+              placeholder="Ex: 20"
+              @input="delete fieldErrors.stock"
+            />
             <span v-if="fieldErrors.stock" class="field-error">{{ fieldErrors.stock }}</span>
           </div>
+        </div>
+
+        <div class="field">
+          <label for="imageUrl">Link da imagem <span class="optional">(opcional)</span></label>
+          <div class="image-row">
+            <ProductImage :src="form.imageUrl || null" alt="" class="preview" />
+            <input
+              id="imageUrl"
+              v-model="form.imageUrl"
+              class="input"
+              :class="{ invalid: fieldErrors.imageUrl }"
+              placeholder="https://... ou /products/arquivo.jpg"
+            />
+          </div>
+          <span v-if="fieldErrors.imageUrl" class="field-error">{{ fieldErrors.imageUrl }}</span>
         </div>
 
         <label v-if="editing" class="toggle">
@@ -227,10 +298,8 @@ table {
 th {
   padding: 14px 20px;
   text-align: left;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--secondary);
   border-bottom: 1px solid var(--border);
 }
@@ -261,6 +330,36 @@ tr.inactive td {
 
 .skeleton-gap {
   margin-top: 8px;
+}
+
+.product-cell {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.thumb {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+}
+
+.image-row {
+  display: flex;
+  gap: 10px;
+}
+
+.image-row .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.preview {
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
 }
 
 .row-actions {

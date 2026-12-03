@@ -13,6 +13,7 @@ export interface Product {
   description: string | null
   price: number
   stock: number
+  imageUrl: string | null
   active: boolean
 }
 
@@ -21,6 +22,7 @@ export interface ProductInput {
   description: string
   price: number | null
   stock: number | null
+  imageUrl: string
   active?: boolean
 }
 

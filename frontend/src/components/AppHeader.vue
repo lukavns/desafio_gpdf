@@ -1,11 +1,18 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuth } from '../stores/auth'
 import { useCart } from '../stores/cart'
+import Icon from './Icon.vue'
 
 const router = useRouter()
 const auth = useAuth()
 const cart = useCart()
+
+const initials = computed(() => {
+  const parts = auth.state.user?.name.split(' ') ?? []
+  return parts.slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+})
 
 function logout() {
   auth.logout()
@@ -28,17 +35,23 @@ function logout() {
       </nav>
 
       <div class="actions">
-        <RouterLink v-if="!auth.isAdmin.value" to="/checkout" class="cart" :class="{ filled: cart.count.value > 0 }">
-          Carrinho
-          <span class="badge">{{ cart.count.value }}</span>
+        <RouterLink v-if="!auth.isAdmin.value" to="/checkout" class="icon-button" title="Carrinho" aria-label="Carrinho">
+          <Icon name="cart" />
+          <span v-if="cart.count.value > 0" class="badge">{{ cart.count.value }}</span>
         </RouterLink>
 
         <template v-if="auth.state.user">
+          <span class="divider" />
           <div class="user">
-            <span class="user-name">{{ auth.state.user.name }}</span>
-            <span class="user-role">{{ auth.isAdmin.value ? 'Admin' : 'Cliente' }}</span>
+            <span class="avatar">{{ initials }}</span>
+            <div class="user-info">
+              <strong>{{ auth.state.user.name }}</strong>
+              <span>{{ auth.isAdmin.value ? 'Administrador' : 'Cliente' }}</span>
+            </div>
           </div>
-          <button class="button ghost small" @click="logout">Sair</button>
+          <button class="icon-button" title="Sair" aria-label="Sair" @click="logout">
+            <Icon name="logout" />
+          </button>
         </template>
         <RouterLink v-else to="/login" class="button small">Entrar</RouterLink>
       </div>
@@ -59,9 +72,9 @@ function logout() {
 .header-inner {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 28px;
   width: min(1120px, 100% - 32px);
-  height: 68px;
+  height: 72px;
   margin: 0 auto;
 }
 
@@ -83,7 +96,7 @@ function logout() {
 }
 
 .nav-link {
-  padding: 6px 14px;
+  padding: 6px 16px;
   border-radius: 9999px;
   color: var(--secondary);
   font-weight: 500;
@@ -102,52 +115,79 @@ function logout() {
 .actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   margin-left: auto;
 }
 
-.cart {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--secondary);
-  font-weight: 500;
+.icon-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--primary);
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
 }
 
-.cart.filled {
-  color: var(--primary);
+.icon-button:hover {
+  border-color: var(--brand);
+  color: var(--brand-soft);
 }
 
 .badge {
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
   display: grid;
   place-items: center;
+  border: 2px solid var(--background);
   border-radius: 9999px;
-  background: var(--surface-muted);
-  font-size: 12px;
-}
-
-.cart.filled .badge {
   background: var(--brand);
   color: #1b100b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.divider {
+  width: 1px;
+  height: 28px;
+  background: var(--border);
 }
 
 .user {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  line-height: 1.2;
+  align-items: center;
+  gap: 10px;
 }
 
-.user-name {
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--brand-deep);
+  color: var(--brand-soft);
+  font-size: 14px;
   font-weight: 600;
 }
 
-.user-role {
-  font-size: 12px;
-  color: var(--brand-soft);
+.user-info {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.user-info span {
+  font-size: 13px;
+  color: var(--secondary);
 }
 
 @media (max-width: 760px) {
@@ -159,7 +199,8 @@ function logout() {
   }
 
   .brand span,
-  .user {
+  .user-info,
+  .divider {
     display: none;
   }
 

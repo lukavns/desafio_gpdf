@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, nextTick, reactive, ref } from 'vue'
 import { api } from '../api'
 import { ApiError } from '../api/http'
 import type { Address, Order } from '../api/types'
+import Icon from '../components/Icon.vue'
+import ProductImage from '../components/ProductImage.vue'
 import Skeleton from '../components/Skeleton.vue'
 import StatusView from '../components/StatusView.vue'
 import { useCart } from '../stores/cart'
 import { formatCep, formatPrice } from '../utils/format'
 import { brazilianStates } from '../utils/states'
+import { focusFirstError, required, type FieldErrors } from '../utils/validation'
 
 const cart = useCart()
 
@@ -26,14 +29,15 @@ const cepMessage = ref('')
 const lookedUpCep = ref('')
 const submitting = ref(false)
 const error = ref('')
-const fieldErrors = ref<Record<string, string>>({})
+const errors = ref<FieldErrors>({})
 const placedOrder = ref<Order | null>(null)
 
 const cepDigits = computed(() => address.cep.replace(/\D/g, ''))
-const canSubmit = computed(() => cart.lines.length > 0 && !submitting.value)
+const hasStockProblem = computed(() => cart.lines.some((line) => line.quantity > line.product.stock))
 
 function onCepInput(event: Event) {
   address.cep = formatCep((event.target as HTMLInputElement).value)
+  delete errors.value.cep
 
   if (cepDigits.value === lookedUpCep.value) return
 
@@ -69,6 +73,7 @@ async function searchCep() {
     address.state = result.state ?? ''
     lookedUpCep.value = cep
     cepStatus.value = 'found'
+    for (const field of ['street', 'neighborhood', 'city', 'state']) delete errors.value[field]
   } catch (err) {
     if (cep !== cepDigits.value) return
     lookedUpCep.value = ''
@@ -77,14 +82,36 @@ async function searchCep() {
   }
 }
 
-function fieldError(name: string) {
-  return fieldErrors.value[`address.${name}`]
+function clearError(field: string) {
+  delete errors.value[field]
+}
+
+function validate() {
+  const found: FieldErrors = {}
+
+  if (!required(address.cep)) found.cep = 'Informe o CEP'
+  else if (cepDigits.value.length !== 8) found.cep = 'O CEP precisa ter 8 números'
+  if (!required(address.street)) found.street = 'Informe a rua'
+  if (!required(address.number)) found.number = 'Informe o número'
+  if (!required(address.neighborhood)) found.neighborhood = 'Informe o bairro'
+  if (!required(address.city)) found.city = 'Informe a cidade'
+  if (!required(address.state)) found.state = 'Selecione o estado'
+
+  return found
 }
 
 async function submit() {
-  submitting.value = true
   error.value = ''
-  fieldErrors.value = {}
+  errors.value = validate()
+
+  if (Object.keys(errors.value).length > 0) {
+    error.value = 'Preencha os campos obrigatórios do endereço.'
+    await nextTick()
+    focusFirstError(errors.value)
+    return
+  }
+
+  submitting.value = true
 
   try {
     const items = cart.lines.map((line) => ({ productId: line.product.id, quantity: line.quantity }))
@@ -93,7 +120,9 @@ async function submit() {
   } catch (err) {
     if (err instanceof ApiError) {
       error.value = err.message
-      fieldErrors.value = err.fieldErrors
+      errors.value = Object.fromEntries(
+        Object.entries(err.fieldErrors).map(([field, message]) => [field.replace('address.', ''), message]),
+      )
       if (err.status === 409 || err.status === 400) {
         api.products().then(cart.syncProducts).catch(() => {})
       }
@@ -110,15 +139,14 @@ async function submit() {
   <main class="page">
     <template v-if="placedOrder">
       <div class="card success">
-        <span class="check">✓</span>
-        <p class="eyebrow">Pedido #{{ placedOrder.id }}</p>
-        <h1 class="title">Pedido confirmado</h1>
+        <span class="check"><Icon name="check" :size="30" /></span>
+        <h1 class="title">Pedido #{{ placedOrder.id }} confirmado</h1>
         <p class="subtitle">
-          {{ placedOrder.items.length }} {{ placedOrder.items.length === 1 ? 'item' : 'itens' }} ·
+          {{ placedOrder.items.length }} {{ placedOrder.items.length === 1 ? 'item' : 'itens' }},
           total de <strong>{{ formatPrice(placedOrder.total) }}</strong>
         </p>
         <p class="subtitle">
-          Entrega em {{ placedOrder.address.street }}, {{ placedOrder.address.number }} ·
+          Entrega em {{ placedOrder.address.street }}, {{ placedOrder.address.number }},
           {{ placedOrder.address.city }}/{{ placedOrder.address.state }}
         </p>
         <div class="success-actions">
@@ -130,10 +158,7 @@ async function submit() {
 
     <template v-else>
       <div class="page-header">
-        <div>
-          <p class="eyebrow">Finalizar</p>
-          <h1 class="title">Carrinho</h1>
-        </div>
+        <h1 class="title">Carrinho</h1>
       </div>
 
       <StatusView
@@ -145,136 +170,181 @@ async function submit() {
         <RouterLink to="/" class="button small">Ir para o catálogo</RouterLink>
       </StatusView>
 
-      <form v-else class="layout" @submit.prevent="submit">
+      <form v-else class="layout" novalidate @submit.prevent="submit">
         <div class="column">
           <section class="card">
             <h2 class="section-title">Itens</h2>
             <ul class="lines">
               <li v-for="line in cart.lines" :key="line.product.id" class="line">
+                <ProductImage :src="line.product.imageUrl" :alt="line.product.name" class="thumb" />
                 <div class="line-info">
                   <strong>{{ line.product.name }}</strong>
-                  <span>{{ formatPrice(line.product.price) }} · {{ line.product.stock }} em estoque</span>
+                  <span>{{ formatPrice(line.product.price) }} cada</span>
                   <span v-if="line.quantity > line.product.stock" class="field-error">
-                    Quantidade maior que o estoque atual
+                    Só restam {{ line.product.stock }} em estoque
                   </span>
                 </div>
                 <div class="stepper">
-                  <button type="button" @click="cart.setQuantity(line.product.id, line.quantity - 1)">−</button>
+                  <button
+                    type="button"
+                    aria-label="Diminuir"
+                    :disabled="line.quantity <= 1"
+                    @click="cart.setQuantity(line.product.id, line.quantity - 1)"
+                  >
+                    <Icon name="minus" :size="16" />
+                  </button>
                   <span>{{ line.quantity }}</span>
                   <button
                     type="button"
+                    aria-label="Aumentar"
                     :disabled="line.quantity >= line.product.stock"
                     @click="cart.setQuantity(line.product.id, line.quantity + 1)"
-                  >+</button>
+                  >
+                    <Icon name="plus" :size="16" />
+                  </button>
                 </div>
+                <button
+                  type="button"
+                  class="remove"
+                  title="Remover do carrinho"
+                  aria-label="Remover do carrinho"
+                  @click="cart.setQuantity(line.product.id, 0)"
+                >
+                  <Icon name="trash" :size="18" />
+                </button>
               </li>
             </ul>
           </section>
 
           <section class="card">
             <h2 class="section-title">Endereço de entrega</h2>
+            <p class="legend">Campos com <span class="required">*</span> são obrigatórios.</p>
 
             <div class="address">
               <div class="field cep">
-                <label for="cep">CEP</label>
+                <label for="cep">CEP <span class="required">*</span></label>
                 <div class="cep-row">
                   <div class="cep-input">
                     <input
                       id="cep"
                       :value="address.cep"
                       class="input"
-                      :class="{ valid: cepStatus === 'found', invalid: cepStatus === 'failed' || fieldError('cep') }"
+                      :class="{ valid: cepStatus === 'found', warning: cepStatus === 'failed', invalid: errors.cep }"
                       inputmode="numeric"
                       placeholder="00000-000"
-                      required
                       @input="onCepInput"
                     />
                     <span v-if="cepStatus === 'loading'" class="cep-icon spinner" />
-                    <span v-else-if="cepStatus === 'found'" class="cep-icon found">✓</span>
-                    <span v-else-if="cepStatus === 'failed'" class="cep-icon failed">!</span>
+                    <span v-else-if="cepStatus === 'found'" class="cep-icon found"><Icon name="check" :size="14" /></span>
+                    <span v-else-if="cepStatus === 'failed'" class="cep-icon failed"><Icon name="alert" :size="14" /></span>
                   </div>
                   <button type="button" class="button ghost" :disabled="cepStatus === 'loading'" @click="searchCep">
                     Buscar
                   </button>
                 </div>
-                <span v-if="cepStatus === 'failed'" class="cep-hint failed">{{ cepMessage }}</span>
-                <span v-else-if="fieldError('cep')" class="field-error">{{ fieldError('cep') }}</span>
+                <span v-if="errors.cep" class="field-error">{{ errors.cep }}</span>
+                <span v-else-if="cepStatus === 'failed'" class="cep-hint">{{ cepMessage }}</span>
               </div>
 
               <div class="field full">
-                <label for="street">Rua</label>
+                <label for="street">Rua <span class="required">*</span></label>
                 <Skeleton v-if="cepStatus === 'loading'" height="46px" radius="14px" />
                 <input
                   v-else
                   id="street"
                   v-model="address.street"
                   class="input"
-                  :class="{ invalid: fieldError('street') }"
+                  :class="{ invalid: errors.street }"
                   placeholder="Ex: Rua do Comércio"
+                  @input="clearError('street')"
                 />
+                <span v-if="errors.street" class="field-error">{{ errors.street }}</span>
               </div>
+
               <div class="field">
-                <label for="number">Número</label>
+                <label for="number">Número <span class="required">*</span></label>
                 <input
                   id="number"
                   v-model="address.number"
                   class="input"
-                  :class="{ invalid: fieldError('number') }"
+                  :class="{ invalid: errors.number }"
                   placeholder="Ex: 120"
+                  @input="clearError('number')"
                 />
-                <span v-if="fieldError('number')" class="field-error">{{ fieldError('number') }}</span>
+                <span v-if="errors.number" class="field-error">{{ errors.number }}</span>
               </div>
+
               <div class="field">
-                <label for="complement">Complemento</label>
-                <input id="complement" v-model="address.complement" class="input" placeholder="Ex: Apto 12 (opcional)" />
+                <label for="complement">Complemento <span class="optional">(opcional)</span></label>
+                <input id="complement" v-model="address.complement" class="input" placeholder="Ex: Apto 12" />
               </div>
+
               <div class="field">
-                <label for="neighborhood">Bairro</label>
+                <label for="neighborhood">Bairro <span class="required">*</span></label>
                 <Skeleton v-if="cepStatus === 'loading'" height="46px" radius="14px" />
-                <input v-else id="neighborhood" v-model="address.neighborhood" class="input" placeholder="Ex: Centro" />
+                <input
+                  v-else
+                  id="neighborhood"
+                  v-model="address.neighborhood"
+                  class="input"
+                  :class="{ invalid: errors.neighborhood }"
+                  placeholder="Ex: Centro"
+                  @input="clearError('neighborhood')"
+                />
+                <span v-if="errors.neighborhood" class="field-error">{{ errors.neighborhood }}</span>
               </div>
+
               <div class="field">
-                <label for="city">Cidade</label>
+                <label for="city">Cidade <span class="required">*</span></label>
                 <Skeleton v-if="cepStatus === 'loading'" height="46px" radius="14px" />
-                <input v-else id="city" v-model="address.city" class="input" placeholder="Ex: Maceió" />
+                <input
+                  v-else
+                  id="city"
+                  v-model="address.city"
+                  class="input"
+                  :class="{ invalid: errors.city }"
+                  placeholder="Ex: Maceió"
+                  @input="clearError('city')"
+                />
+                <span v-if="errors.city" class="field-error">{{ errors.city }}</span>
               </div>
+
               <div class="field">
-                <label for="state">UF</label>
+                <label for="state">Estado <span class="required">*</span></label>
                 <Skeleton v-if="cepStatus === 'loading'" height="46px" radius="14px" />
                 <select
                   v-else
                   id="state"
                   v-model="address.state"
                   class="input"
-                  :class="{ invalid: fieldError('state') }"
-                  required
+                  :class="{ invalid: errors.state, empty: !address.state }"
+                  @change="clearError('state')"
                 >
-                  <option value="" disabled>Selecione o estado</option>
+                  <option value="" disabled>Selecione</option>
                   <option v-for="state in brazilianStates" :key="state.uf" :value="state.uf">
-                    {{ state.uf }} · {{ state.name }}
+                    {{ state.name }} ({{ state.uf }})
                   </option>
                 </select>
-                <span v-if="fieldError('state')" class="field-error">{{ fieldError('state') }}</span>
+                <span v-if="errors.state" class="field-error">{{ errors.state }}</span>
               </div>
             </div>
           </section>
         </div>
 
         <aside class="card summary">
-          <p class="eyebrow">Resumo</p>
+          <h2 class="section-title">Resumo</h2>
           <div v-for="line in cart.lines" :key="line.product.id" class="summary-line">
-            <span>{{ line.quantity }}× {{ line.product.name }}</span>
+            <span>{{ line.quantity }}x {{ line.product.name }}</span>
             <span>{{ formatPrice(line.product.price * line.quantity) }}</span>
           </div>
           <div class="summary-total">
-            <span>Total estimado</span>
+            <span>Total</span>
             <strong>{{ formatPrice(cart.estimatedTotal.value) }}</strong>
           </div>
-          <p class="hint">O valor final é calculado pelo servidor com os preços atuais.</p>
 
           <p v-if="error" class="notice error">{{ error }}</p>
 
-          <button class="button" :disabled="!canSubmit">
+          <button class="button" :disabled="submitting || hasStockProblem">
             {{ submitting ? 'Enviando pedido...' : 'Confirmar pedido' }}
           </button>
         </aside>
@@ -303,6 +373,16 @@ async function submit() {
   margin-bottom: 16px;
 }
 
+.legend {
+  margin: -8px 0 18px;
+  font-size: 14px;
+  color: var(--secondary);
+}
+
+.legend .required {
+  color: var(--brand);
+}
+
 .lines {
   list-style: none;
   margin: 0;
@@ -312,8 +392,7 @@ async function submit() {
 .line {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   padding: 12px 0;
   border-top: 1px solid var(--border);
 }
@@ -323,14 +402,27 @@ async function submit() {
   padding-top: 0;
 }
 
+.thumb {
+  flex-shrink: 0;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+}
+
 .line-info {
   display: flex;
+  flex: 1;
   flex-direction: column;
 }
 
 .line-info span {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--secondary);
+}
+
+.line-info .field-error {
+  color: var(--red);
+  font-size: 12px;
 }
 
 .stepper {
@@ -344,6 +436,8 @@ async function submit() {
 }
 
 .stepper button {
+  display: grid;
+  place-items: center;
   width: 30px;
   height: 30px;
   border: 0;
@@ -353,7 +447,7 @@ async function submit() {
 }
 
 .stepper button:disabled {
-  opacity: 0.4;
+  opacity: 0.35;
   cursor: not-allowed;
 }
 
@@ -363,10 +457,28 @@ async function submit() {
   font-weight: 600;
 }
 
+.remove {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--secondary);
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s;
+}
+
+.remove:hover {
+  background: rgba(255, 107, 95, 0.12);
+  color: var(--red);
+}
+
 .address {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 14px;
+  gap: 16px;
 }
 
 .full,
@@ -390,18 +502,24 @@ async function submit() {
   padding-right: 42px;
 }
 
+.input.warning {
+  border-color: var(--amber);
+}
+
+select.input.empty {
+  color: #6f6058;
+}
+
 .cep-icon {
   position: absolute;
   top: 50%;
   right: 14px;
-  width: 20px;
-  height: 20px;
-  margin-top: -10px;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  font-size: 12px;
-  font-weight: 700;
 }
 
 .cep-icon.found {
@@ -415,6 +533,9 @@ async function submit() {
 }
 
 .cep-icon.spinner {
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
   border: 2px solid var(--surface-muted);
   border-top-color: var(--brand);
   animation: spin 0.8s linear infinite;
@@ -428,22 +549,19 @@ async function submit() {
 
 .cep-hint {
   font-size: 12px;
-}
-
-.cep-hint.failed {
   color: var(--amber);
-}
-
-.cep-input .input.invalid {
-  border-color: var(--amber);
 }
 
 .summary {
   position: sticky;
-  top: 88px;
+  top: 92px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.summary .section-title {
+  margin-bottom: 4px;
 }
 
 .summary-line {
@@ -459,17 +577,13 @@ async function submit() {
   justify-content: space-between;
   align-items: baseline;
   padding-top: 12px;
+  margin-bottom: 4px;
   border-top: 1px solid var(--border);
 }
 
 .summary-total strong {
   font-size: 26px;
   color: var(--brand-soft);
-}
-
-.hint {
-  font-size: 12px;
-  color: var(--secondary);
 }
 
 .success {
@@ -483,6 +597,10 @@ async function submit() {
   text-align: center;
 }
 
+.success .title {
+  font-size: 30px;
+}
+
 .check {
   display: grid;
   place-items: center;
@@ -492,7 +610,6 @@ async function submit() {
   border-radius: 50%;
   background: rgba(103, 198, 106, 0.14);
   color: var(--green);
-  font-size: 30px;
 }
 
 .success-actions {

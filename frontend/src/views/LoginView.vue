@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../api/http'
 import { useAuth } from '../stores/auth'
+import { required, type FieldErrors } from '../utils/validation'
 
 const auth = useAuth()
 const route = useRoute()
@@ -12,6 +13,7 @@ const username = ref('')
 const password = ref('')
 const loading = ref(false)
 const error = ref('')
+const errors = ref<FieldErrors>({})
 
 const demoUsers = [
   { username: 'maria', password: 'cliente123', label: 'Maria', role: 'Cliente' },
@@ -25,6 +27,11 @@ function fill(user: typeof demoUsers[number]) {
 }
 
 async function submit() {
+  errors.value = {}
+  if (!required(username.value)) errors.value.username = 'Informe o usuário'
+  if (!required(password.value)) errors.value.password = 'Informe a senha'
+  if (Object.keys(errors.value).length > 0) return
+
   loading.value = true
   error.value = ''
   try {
@@ -41,20 +48,36 @@ async function submit() {
 
 <template>
   <main class="page login">
-    <form class="card form" @submit.prevent="submit">
-      <div>
-        <p class="eyebrow">Acesso</p>
-        <h1 class="title">Entrar</h1>
-      </div>
+    <form class="card form" novalidate @submit.prevent="submit">
+      <h1 class="title">Entrar</h1>
 
       <div class="field">
         <label for="username">Usuário</label>
-        <input id="username" v-model="username" class="input" autocomplete="username" required />
+        <input
+          id="username"
+          v-model="username"
+          class="input"
+          :class="{ invalid: errors.username }"
+          autocomplete="username"
+          placeholder="Seu usuário"
+          @input="delete errors.username"
+        />
+        <span v-if="errors.username" class="field-error">{{ errors.username }}</span>
       </div>
 
       <div class="field">
         <label for="password">Senha</label>
-        <input id="password" v-model="password" class="input" type="password" autocomplete="current-password" required />
+        <input
+          id="password"
+          v-model="password"
+          class="input"
+          :class="{ invalid: errors.password }"
+          type="password"
+          autocomplete="current-password"
+          placeholder="Sua senha"
+          @input="delete errors.password"
+        />
+        <span v-if="errors.password" class="field-error">{{ errors.password }}</span>
       </div>
 
       <p v-if="error" class="notice error">{{ error }}</p>
@@ -62,11 +85,11 @@ async function submit() {
       <button class="button" :disabled="loading">{{ loading ? 'Entrando...' : 'Entrar' }}</button>
 
       <div class="demo">
-        <p class="eyebrow">Usuários de demonstração</p>
+        <p class="demo-title">Contas de teste</p>
         <div class="demo-list">
           <button v-for="user in demoUsers" :key="user.username" type="button" class="demo-user" @click="fill(user)">
             <strong>{{ user.label }}</strong>
-            <span>{{ user.username }} · {{ user.role }}</span>
+            <span>{{ user.role }}</span>
           </button>
         </div>
       </div>
@@ -95,6 +118,11 @@ async function submit() {
   gap: 10px;
   padding-top: 18px;
   border-top: 1px solid var(--border);
+}
+
+.demo-title {
+  font-size: 14px;
+  color: var(--secondary);
 }
 
 .demo-list {

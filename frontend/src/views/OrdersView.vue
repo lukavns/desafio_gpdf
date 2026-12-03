@@ -35,10 +35,11 @@ onMounted(load)
   <main class="page">
     <div class="page-header">
       <div>
-        <p class="eyebrow">{{ auth.isAdmin.value ? 'Todos os clientes' : 'Histórico' }}</p>
         <h1 class="title">{{ auth.isAdmin.value ? 'Pedidos' : 'Meus pedidos' }}</h1>
+        <p v-if="orders.length" class="subtitle">
+          {{ orders.length }} {{ orders.length === 1 ? 'pedido' : 'pedidos' }}, somando {{ formatPrice(total) }}
+        </p>
       </div>
-      <span v-if="orders.length" class="pill">{{ orders.length }} pedidos · {{ formatPrice(total) }}</span>
     </div>
 
     <div v-if="loading" class="list">
@@ -72,25 +73,22 @@ onMounted(load)
         <header class="order-header">
           <div>
             <h3>Pedido #{{ order.id }}</h3>
-            <p class="meta">
-              {{ formatDate(order.createdAt) }}
-              <template v-if="auth.isAdmin.value"> · {{ order.customer }}</template>
-            </p>
+            <p class="meta">{{ formatDate(order.createdAt) }}</p>
+            <p v-if="auth.isAdmin.value" class="meta">Cliente: {{ order.customer }}</p>
           </div>
           <strong class="total">{{ formatPrice(order.total) }}</strong>
         </header>
 
         <ul class="items">
           <li v-for="item in order.items" :key="item.productId">
-            <span>{{ item.quantity }}× {{ item.productName }}</span>
-            <span class="muted">{{ formatPrice(item.unitPrice) }} un. · {{ formatPrice(item.subtotal) }}</span>
+            <span>{{ item.quantity }}x {{ item.productName }}</span>
+            <span class="muted">{{ formatPrice(item.subtotal) }}</span>
           </li>
         </ul>
 
         <p class="address">
-          {{ order.address.street }}, {{ order.address.number }}
-          <template v-if="order.address.complement"> - {{ order.address.complement }}</template>
-          · {{ order.address.neighborhood }} · {{ order.address.city }}/{{ order.address.state }}
+          Entrega: {{ order.address.street }}, {{ order.address.number }}<template v-if="order.address.complement">, {{ order.address.complement }}</template>,
+          {{ order.address.neighborhood }}, {{ order.address.city }}/{{ order.address.state }}
         </p>
       </article>
     </div>

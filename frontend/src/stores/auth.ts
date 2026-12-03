@@ -2,6 +2,7 @@ import { computed, reactive } from 'vue'
 import { api } from '../api'
 import { ApiError, clearCredentials, hasCredentials, setCredentials } from '../api/http'
 import type { User } from '../api/types'
+import { useCart } from './cart'
 
 const state = reactive({
   user: null as User | null,
@@ -41,6 +42,7 @@ export function useAuth() {
   function logout() {
     clearCredentials()
     state.user = null
+    useCart().clear()
   }
 
   return { state, isAdmin, isClient, restore, login, logout }
