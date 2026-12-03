@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.StringUtils;
 
 import com.gpdf.catalog.dto.AddressDto;
@@ -39,6 +40,7 @@ public class OrderService {
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
     private final CepService cepService;
+    private final TransactionTemplate transactionTemplate;
 
     @Transactional(readOnly = true)
     public List<OrderResponseDto> getOrders(String username, boolean isAdmin) {
@@ -63,8 +65,14 @@ public class OrderService {
         return OrderResponseDto.from(order);
     }
 
-    @Transactional
     public OrderResponseDto createOrder(CreateOrderDto dto, String username) {
+        // the CEP lookup can take a few seconds, so it runs before the transaction opens
+        AddressDto address = resolveAddress(dto.address());
+
+        return transactionTemplate.execute(status -> placeOrder(dto, address, username));
+    }
+
+    private OrderResponseDto placeOrder(CreateOrderDto dto, AddressDto address, String username) {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuário não encontrado"));
 
@@ -93,7 +101,7 @@ public class OrderService {
             throw new ConflictException("Estoque insuficiente: " + String.join("; ", withoutStock));
         }
 
-        Order order = buildOrder(user, resolveAddress(dto.address()));
+        Order order = buildOrder(user, address);
         BigDecimal total = BigDecimal.ZERO;
 
         for (Map.Entry<Long, Integer> entry : quantities.entrySet()) {
