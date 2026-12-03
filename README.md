@@ -4,9 +4,9 @@
 
 Construir uma aplicação web para consultar produtos, criar pedidos e acompanhar o estoque. O desafio avalia uma API REST com Java e Spring Boot, uma interface Vue, persistência em MySQL, autorização por perfis com Spring Security e integração com um serviço externo de CEP.
 
-## Prompt para Cursor — implementar o desafio_gpdf
+## Instruções gerais
 
-Leia o `README.md` e implemente o desafio descrito nele neste repositório. Antes de alterar arquivos, inspecione a estrutura existente e apresente um plano curto. Se estiver vazio, crie backend e frontend conforme a estrutura esperada abaixo. Trabalhe em etapas pequenas e atualize o README com os comandos reais.
+Implemente o desafio neste repositório (via fork). Antes de alterar arquivos, inspecione a estrutura existente e planeje a solução. Se o repositório estiver vazio além deste README, crie backend e frontend conforme a estrutura esperada abaixo. Trabalhe em etapas pequenas e atualize o README com os comandos reais de configuração e execução.
 
 ## Estrutura esperada do repositório
 
