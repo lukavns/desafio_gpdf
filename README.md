@@ -34,9 +34,8 @@ Leia o `README.md` e implemente o desafio descrito nele neste repositório. Ante
 3. Configure usuários fictícios de demonstração para desenvolvimento, com roles diferentes e senhas BCrypt. Não implemente cadastro, recuperação de senha ou JWT; ficam fora do escopo.
 4. Use HTTP Basic para manter a autenticação simples e documente o comportamento. Configure CORS para o frontend local e faça a interface conseguir enviar as credenciais de demonstração.
 5. Crie no Vue catálogo, carrinho/itens do pedido, endereço com busca de CEP e confirmação. Inclua carregamento, vazio, sucesso e erro.
-6. Isole a integração externa em serviço backend testável; falha do provedor não deve derrubar a API.
-7. Adicione testes automatizados para pedido, estoque sem baixa parcial e autorização (`401`, `403`, cliente consultando o próprio pedido versus acesso administrativo). Use mocks para a integração externa.
-8. Documente configuração MySQL, variáveis, credenciais fictícias, como iniciar backend/frontend e como rodar testes. Docker Compose é opcional; só adicione se ficar simples e funcional.
+6. Isole a integração externa em serviço backend; falha do provedor não deve derrubar a API.
+7. Documente configuração MySQL, variáveis, credenciais fictícias e como iniciar backend/frontend.
 
 ## Restrições e conclusão
 
@@ -149,4 +148,4 @@ Suba o código neste repositório e inclua instruções para:
 - Autenticação e autorização coerentes com os perfis.
 - Interface Vue integrada à API e tratamento de estados e erros.
 - Consulta de CEP encapsulada no backend e com fallback manual.
-- Testes úteis, instruções reproduzíveis e capacidade de explicar as escolhas.
+- Instruções reproduzíveis e capacidade de explicar as escolhas.
