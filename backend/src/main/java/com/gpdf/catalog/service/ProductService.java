@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import com.gpdf.catalog.dto.CreateProductDto;
 import com.gpdf.catalog.dto.UpdateProductDto;
@@ -49,6 +50,7 @@ public class ProductService {
                 .description(dto.description())
                 .price(dto.price())
                 .stock(dto.stock())
+                .imageUrl(blankToNull(dto.imageUrl()))
                 .build();
 
         return ProductResponseDto.from(productRepository.save(product));
@@ -62,6 +64,7 @@ public class ProductService {
         product.setDescription(dto.description());
         product.setPrice(dto.price());
         product.setStock(dto.stock());
+        product.setImageUrl(blankToNull(dto.imageUrl()));
         product.setActive(dto.active());
 
         return ProductResponseDto.from(productRepository.saveAndFlush(product));
@@ -71,6 +74,10 @@ public class ProductService {
     public void deactivateProduct(Long productId) {
         Product product = findProduct(productId);
         product.setActive(false);
+    }
+
+    private String blankToNull(String value) {
+        return StringUtils.hasText(value) ? value.trim() : null;
     }
 
     private Product findProduct(Long productId) {

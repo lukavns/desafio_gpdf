@@ -43,6 +43,8 @@ public class Product {
     @Column(nullable = false)
     private Integer stock;
 
+    private String imageUrl;
+
     @Builder.Default
     @Column(nullable = false)
     private Boolean active = true;

@@ -24,5 +24,8 @@ public record CreateProductDto(
 
     @NotNull(message = "Informe o estoque")
     @PositiveOrZero(message = "O estoque não pode ser negativo")
-    Integer stock
+    Integer stock,
+
+    @Size(max = 255, message = "O link da imagem deve ter até 255 caracteres")
+    String imageUrl
 ) {}

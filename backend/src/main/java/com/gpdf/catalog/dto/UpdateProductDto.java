@@ -26,6 +26,9 @@ public record UpdateProductDto(
     @PositiveOrZero(message = "O estoque não pode ser negativo")
     Integer stock,
 
+    @Size(max = 255, message = "O link da imagem deve ter até 255 caracteres")
+    String imageUrl,
+
     @NotNull(message = "Informe se o produto está ativo")
     Boolean active
 ) {}

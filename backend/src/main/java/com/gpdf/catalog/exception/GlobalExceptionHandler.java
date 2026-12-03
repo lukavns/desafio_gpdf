@@ -67,7 +67,7 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
-                .body(ErrorResponseDto.of(HttpStatus.BAD_REQUEST, "Dados inválidos", errors));
+                .body(ErrorResponseDto.of(HttpStatus.BAD_REQUEST, "Confira os campos destacados", errors));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

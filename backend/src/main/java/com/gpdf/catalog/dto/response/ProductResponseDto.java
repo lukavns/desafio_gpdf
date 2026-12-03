@@ -13,6 +13,7 @@ public record ProductResponseDto(
     String description,
     BigDecimal price,
     Integer stock,
+    String imageUrl,
     Boolean active
 ) {
     public static ProductResponseDto from(Product product) {
@@ -22,6 +23,7 @@ public record ProductResponseDto(
                 .description(product.getDescription())
                 .price(product.getPrice())
                 .stock(product.getStock())
+                .imageUrl(product.getImageUrl())
                 .active(product.getActive())
                 .build();
     }
