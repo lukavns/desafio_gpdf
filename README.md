@@ -6,7 +6,21 @@ Construir uma aplicação web para consultar produtos, criar pedidos e acompanha
 
 ## Prompt para Cursor — implementar o desafio_gpdf
 
-Leia o `README.md` e implemente o desafio descrito nele neste repositório. Antes de alterar arquivos, inspecione a estrutura existente e apresente um plano curto. Se estiver vazio, crie backend e frontend em diretórios separados. Trabalhe em etapas pequenas e atualize o README com os comandos reais.
+Leia o `README.md` e implemente o desafio descrito nele neste repositório. Antes de alterar arquivos, inspecione a estrutura existente e apresente um plano curto. Se estiver vazio, crie backend e frontend conforme a estrutura esperada abaixo. Trabalhe em etapas pequenas e atualize o README com os comandos reais.
+
+## Estrutura esperada do repositório
+
+```text
+desafio_gpdf/
+├── backend/
+├── frontend/
+└── README.md
+```
+
+- O backend Spring Boot deve ficar em `backend/`.
+- A aplicação Vue deve ficar em `frontend/`.
+- Mantenha o `README.md` na raiz com as instruções para configurar e executar os dois.
+- Se essa organização não fizer sentido diante da estrutura existente, explique o motivo e sugira uma alternativa.
 
 ## Stack obrigatória
 
